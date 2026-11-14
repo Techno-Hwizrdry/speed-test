@@ -43,6 +43,7 @@ deploy/
   crontab.txt
 Containerfile
 install.sh            one-step setup/update script for the Pi
+uninstall.sh          removes the app (keeps data unless --purge-data)
 tests/                pytest tests
 dev/fake_speedtest.py stand-in for the Ookla CLI when developing
 ```
@@ -219,6 +220,25 @@ cd ~/speedtest-app && git pull && ./install.sh
 The database is in the volume, so it survives rebuilds. If you set things up by hand
 instead, run `podman build -t localhost/speedtest:latest -f Containerfile .` and then
 `systemctl --user restart speedtest`.
+
+## Uninstalling
+
+```bash
+cd ~/speedtest-app && ./uninstall.sh
+```
+
+This takes a final backup, then removes the service, container, image, cron lines and
+Apache site, and turns Apache's default site back on. Your data is kept: the
+`speedtest-data` volume and `~/speedtest-backups`. To move the app to another Pi, copy
+the newest backup over, run `install.sh` there, and follow the Restore steps above.
+
+| Option | What it does |
+|--------|--------------|
+| `--purge-data` | Also delete the database volume, `~/speedtest-backups` and the cron log (asks first) |
+| `--disable-proxy-mods` | Also disable Apache's `proxy` and `proxy_http` modules |
+| `--yes` | Don't ask for confirmation |
+
+Podman, Apache and user linger stay installed, since other things may use them.
 
 ## Troubleshooting
 
