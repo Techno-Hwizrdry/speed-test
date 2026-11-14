@@ -1,0 +1,84 @@
+import json
+import os
+import sys
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from speedtest_app import create_app, db, runner, stats, backup
+from speedtest_app.config import Config
+
+NY = ZoneInfo("America/New_York")
+FAKE = os.path.join(os.path.dirname(__file__), "..", "dev", "fake_speedtest.py")
+
+
+@pytest.fixture
+def cfg(tmp_path):
+    return Config(db_path=str(tmp_path / "t.db"), speedtest_bin=FAKE, backup_dir=str(tmp_path / "bk"), backup_keep=2)
+
+
+def test_parse_output_converts_bytes_to_mbps():
+    out = json.dumps({"type": "result", "download": {"bandwidth": 37_500_000}, "upload": {"bandwidth": 2_500_000},
+                      "ping": {"latency": 10.5, "jitter": 1.2}, "server": {"id": 1, "name": "S", "location": "L"}})
+    r = runner.parse_output('{"type":"log","message":"hi"}\n' + out)
+    assert r["ok"] == 1 and r["download_mbps"] == 300.0 and r["upload_mbps"] == 20.0 and r["ping_ms"] == 10.5
+
+
+def test_failed_run_is_recorded(cfg):
+    bad = Config(db_path=cfg.db_path, speedtest_bin="/nonexistent/speedtest")
+    r = runner.run_and_record(bad)
+    assert r["ok"] == 0 and "not found" in r["error"]
+    assert db.connect(cfg.db_path).execute("SELECT COUNT(*) FROM results WHERE ok=0").fetchone()[0] == 1
+
+
+def test_purge_keeps_two_years(cfg):
+    c = db.connect(cfg.db_path)
+    now = 1_800_000_000
+    for days_ago in (10, 729, 731):
+        db.insert_result(c, {"ts": now - days_ago * 86400, "ok": 1})
+    assert db.purge_older_than(c, 730, now=now) == 1
+
+
+def test_windows_and_dst_day():
+    w = stats.window_for("week", date(2026, 11, 13))
+    assert w.start == date(2026, 11, 9) and w.end == date(2026, 11, 16)
+    assert stats.window_for("month", date(2026, 1, 15), -1).start == date(2025, 12, 1)
+    # DST ends Nov 1 2026 in New York: that day has 25 hourly slots
+    d = stats.window_for("day", date(2026, 11, 1))
+    s = stats.build_series([], d, NY, datetime(2027, 1, 1, tzinfo=NY))
+    assert len(s["labels"]) == 25
+
+
+def test_failed_hour_is_a_gap_and_year_rolls_up():
+    w = stats.window_for("day", date(2026, 11, 13))
+    start, _ = w.bounds(NY)
+    rows = [{"ts": start + 60, "ok": 1, "download_mbps": 100, "upload_mbps": 10, "ping_ms": 9},
+            {"ts": start + 3600 + 60, "ok": 0, "download_mbps": None, "upload_mbps": None, "ping_ms": None},
+            {"ts": start + 7200 + 60, "ok": 1, "download_mbps": 200, "upload_mbps": 20, "ping_ms": 11}]
+    s = stats.build_series(rows, w, NY, datetime(2026, 11, 14, tzinfo=NY))
+    assert s["down_avg"][:3] == [100, None, 200]
+    assert s["summary"]["failures"] == 1 and s["summary"]["down"] == (150, 100, 200)
+    y = stats.build_series(rows, stats.window_for("year", date(2026, 11, 13)), NY, datetime(2026, 12, 31, tzinfo=NY))
+    i = y["labels"].index("Nov 13")
+    assert (y["down_avg"][i], y["down_min"][i], y["down_max"][i]) == (150, 100, 200)
+
+
+def test_pages_render(cfg, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["x"])
+    runner.run_and_record(cfg)
+    client = create_app(cfg).test_client()
+    for q in ("", "?period=week", "?period=month&offset=-1", "?period=year&compare=1&gran=week"):
+        assert client.get("/" + q).status_code == 200
+    assert client.get("/panel?period=year").status_code == 200
+    r = client.post("/run")
+    assert r.status_code == 200 and r.headers["HX-Trigger"] == "refreshPanel"
+
+
+def test_backup_rotates(cfg):
+    db.connect(cfg.db_path).close()
+    import time as t
+    paths = []
+    for _ in range(3):
+        paths.append(backup.backup(cfg)); t.sleep(1.1)
+    assert sorted(os.listdir(cfg.backup_dir)) == sorted(os.path.basename(p) for p in paths[1:])

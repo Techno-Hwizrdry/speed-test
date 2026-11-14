@@ -1,0 +1,31 @@
+# Quadlet unit for rootless Podman.
+# Copy to ~/.config/containers/systemd/speedtest.container, then:
+#   systemctl --user daemon-reload && systemctl --user start speedtest
+[Unit]
+Description=Home internet speed test web app
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=localhost/speedtest:latest
+ContainerName=speedtest
+# Only reachable from the Pi itself; Apache is the front door for the LAN.
+PublishPort=127.0.0.1:8080:8000
+# Named volume for the SQLite DB (lives under ~/.local/share/containers).
+Volume=speedtest-data:/data
+# Backups go to a host folder. Point this at a USB drive or NAS mount if you can.
+Volume=%h/speedtest-backups:/backups
+Environment=TZ=America/New_York
+Environment=RETENTION_DAYS=730
+Environment=BACKUP_KEEP=14
+# Uncomment to always test against the same Ookla server (find ids with: podman exec speedtest speedtest -L)
+#Environment=SPEEDTEST_SERVER_ID=12345
+HealthCmd=python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"
+HealthInterval=5m
+
+[Service]
+Restart=always
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,50 @@
+<section id="panel" class="card"
+         hx-get="{{ link() }}" hx-trigger="refreshPanel from:body, every 10m"
+         hx-swap="outerHTML">
+  <nav class="tabs">
+    {% for p in periods %}
+      <a href="{{ page(period=p, offset=None) }}" hx-get="{{ link(period=p, offset=None) }}"
+         hx-target="#panel" hx-swap="outerHTML" hx-push-url="{{ page(period=p, offset=None) }}"
+         class="{{ 'active' if p == period }}">{{ p|capitalize }}</a>
+    {% endfor %}
+  </nav>
+
+  <div class="titlebar">
+    <a class="step" href="{{ page(offset=offset-1) }}" hx-get="{{ link(offset=offset-1) }}"
+       hx-target="#panel" hx-swap="outerHTML" hx-push-url="{{ page(offset=offset-1) }}" aria-label="Previous">‹</a>
+    <h2>{{ title }}</h2>
+    {% if offset < 0 %}
+      <a class="step" href="{{ page(offset=offset+1) }}" hx-get="{{ link(offset=offset+1) }}"
+         hx-target="#panel" hx-swap="outerHTML" hx-push-url="{{ page(offset=offset+1) }}" aria-label="Next">›</a>
+    {% else %}<span class="step disabled">›</span>{% endif %}
+  </div>
+
+  <div class="options">
+    {% set cmp_href = page(compare=None if compare else '1') %}
+    <a href="{{ cmp_href }}" hx-get="{{ link(compare=None if compare else '1') }}" hx-target="#panel"
+       hx-swap="outerHTML" hx-push-url="{{ cmp_href }}" class="toggle {{ 'on' if compare }}">
+      {{ '✓ ' if compare }}Compare with a year earlier</a>
+    {% if period == 'year' %}
+      {% for g in ('day', 'week') %}
+        <a href="{{ page(gran=g) }}" hx-get="{{ link(gran=g) }}" hx-target="#panel" hx-swap="outerHTML"
+           hx-push-url="{{ page(gran=g) }}" class="toggle {{ 'on' if gran == g }}">{{ 'Daily' if g == 'day' else 'Weekly' }}</a>
+      {% endfor %}
+    {% endif %}
+  </div>
+
+  <div class="chart-wrap"><canvas id="chart"></canvas></div>
+  <script type="application/json" id="chart-data">{{ series_json|safe }}</script>
+  {% if series.rollup %}<p class="note">Lines are {{ 'daily' if series.granularity == 'day' else 'weekly' }} averages; shaded bands show the min to max range.</p>{% endif %}
+
+  {% set s = series.summary %}
+  <div class="stats">
+    <div><span>Download avg</span><b>{{ s.down[0] if s.down[0] is not none else '–' }}</b> Mbps
+      {% if s.down[1] is not none %}<small>{{ s.down[1] }} – {{ s.down[2] }}</small>{% endif %}</div>
+    <div><span>Upload avg</span><b>{{ s.up[0] if s.up[0] is not none else '–' }}</b> Mbps
+      {% if s.up[1] is not none %}<small>{{ s.up[1] }} – {{ s.up[2] }}</small>{% endif %}</div>
+    <div><span>Ping avg</span><b>{{ s.ping[0] if s.ping[0] is not none else '–' }}</b> ms
+      {% if s.ping[1] is not none %}<small>{{ s.ping[1] }} – {{ s.ping[2] }}</small>{% endif %}</div>
+    <div><span>Runs</span><b>{{ s.runs }}</b>
+      <small>{{ s.failures }} failed</small></div>
+  </div>
+</section>
