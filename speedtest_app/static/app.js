@@ -59,8 +59,9 @@ function drawChart() {
 }
 
 document.addEventListener("DOMContentLoaded", drawChart);
-// Redraw whenever the panel (and so its canvas) has been replaced.
-document.addEventListener("htmx:afterSettle", () => {
-  const canvas = document.getElementById("chart");
-  if (canvas && (!chart || chart.canvas !== canvas)) drawChart();
+// Redraw once the new panel itself has settled. Drawing on another element's
+// settle (e.g. #runs after "Run test now") can land before the panel's settle,
+// which resets the canvas width/height/style and wipes the chart.
+document.addEventListener("htmx:afterSettle", (e) => {
+  if (e.target.id === "panel") drawChart();
 });
