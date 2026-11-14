@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home Speed Test</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='vendor/htmx-2.0.4.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/chart-4.4.7.umd.js') }}"></script>
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Home Speed Test</h1>
+    <button class="run" hx-post="/run" hx-target="#runs" hx-swap="outerHTML"
+            hx-indicator="#running" hx-disabled-elt="this">Run test now</button>
+    <span id="running" class="htmx-indicator">Testing… this takes about 30 seconds.</span>
+  </header>
+  <main>
+    {% include "_panel.html" %}
+    {% include "_runs.html" %}
+  </main>
+</body>
+</html>

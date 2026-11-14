@@ -1,0 +1,10 @@
+# Add with: crontab -e   (as the same user that runs the container, NOT root)
+# Rootless podman needs XDG_RUNTIME_DIR, which cron doesn't set. Replace 1000 with your uid (run: id -u).
+XDG_RUNTIME_DIR=/run/user/1000
+PATH=/usr/local/bin:/usr/bin:/bin
+
+# Hourly speed test, at 7 minutes past (off the top of the hour, when everyone else runs theirs).
+7 * * * * podman exec speedtest python -m speedtest_app.cli run >> $HOME/speedtest-cron.log 2>&1
+
+# Daily DB backup at 3:30 AM to ~/speedtest-backups (keeps the newest 14).
+30 3 * * * podman exec speedtest python -m speedtest_app.cli backup >> $HOME/speedtest-cron.log 2>&1

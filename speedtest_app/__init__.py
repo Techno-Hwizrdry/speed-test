@@ -1,0 +1,107 @@
+"""Home internet speed test dashboard."""
+import json
+from datetime import datetime
+
+from flask import Flask, render_template, request, make_response, url_for
+
+from . import db, runner, stats
+from .config import Config
+
+
+def create_app(cfg: Config | None = None) -> Flask:
+    app = Flask(__name__)
+    cfg = cfg or Config()
+    app.config["SPEEDTEST"] = cfg
+
+    def conn():
+        return db.connect(cfg.db_path)
+
+    def view_params():
+        period = request.args.get("period", "day")
+        if period not in stats.PERIODS:
+            period = "day"
+        try:
+            offset = min(0, int(request.args.get("offset", 0)))
+        except ValueError:
+            offset = 0
+        compare = request.args.get("compare") == "1"
+        gran = request.args.get("gran", "day")
+        if gran not in ("day", "week"):
+            gran = "day"
+        return period, offset, compare, gran
+
+    def panel_context():
+        period, offset, compare, gran = view_params()
+        now = datetime.now(cfg.tz)
+        w = stats.window_for(period, now.date(), offset)
+        granularity = gran if period == "year" else "hour"
+        c = conn()
+        try:
+            series = stats.build_series(db.rows_between(c, *w.bounds(cfg.tz)), w, cfg.tz, now, granularity)
+            if compare:
+                prev = stats.year_earlier(w)
+                prev_series = stats.build_series(db.rows_between(c, *prev.bounds(cfg.tz)), prev, cfg.tz, now, granularity)
+                n = len(series["labels"])
+                pad = lambda xs: (xs + [None] * n)[:n]
+                series["prev_down_avg"] = pad(prev_series["down_avg"])
+                series["prev_up_avg"] = pad(prev_series["up_avg"])
+                series["prev_title"] = prev.title()
+        finally:
+            c.close()
+
+        def link(**changes):
+            p = {"period": period, "offset": offset, "compare": "1" if compare else None,
+                 "gran": gran if period == "year" else None}
+            p.update(changes)
+            return url_for("panel", **{k: v for k, v in p.items() if v not in (None, "", 0) or k == "period"})
+
+        def page(**changes):
+            return link(**changes).replace("/panel", "/", 1)
+
+        return {
+            "period": period, "offset": offset, "compare": compare, "gran": gran,
+            "title": w.title(), "series": series, "series_json": json.dumps(series),
+            "link": link, "page": page, "periods": stats.PERIODS,
+        }
+
+    def recent_rows():
+        c = conn()
+        try:
+            rows = db.recent(c, 24)
+        finally:
+            c.close()
+        return [dict(r) | {"local": datetime.fromtimestamp(r["ts"], cfg.tz)} for r in rows]
+
+    @app.get("/")
+    def index():
+        return render_template("index.html", runs=recent_rows(), **panel_context())
+
+    @app.get("/panel")
+    def panel():
+        return render_template("_panel.html", **panel_context())
+
+    @app.get("/runs")
+    def runs():
+        return render_template("_runs.html", runs=recent_rows())
+
+    @app.post("/run")
+    def run_now():
+        message = None
+        try:
+            result = runner.run_and_record(cfg)
+            if not result["ok"]:
+                message = "Test failed: " + (result.get("error") or "unknown error")
+        except runner.AlreadyRunning:
+            message = "A test is already running. Try again in a minute."
+        resp = make_response(render_template("_runs.html", runs=recent_rows(), message=message))
+        resp.headers["HX-Trigger"] = "refreshPanel"
+        return resp
+
+    @app.get("/healthz")
+    def healthz():
+        c = conn()
+        c.execute("SELECT 1")
+        c.close()
+        return "ok"
+
+    return app

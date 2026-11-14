@@ -1,0 +1,30 @@
+<section id="runs" class="card">
+  <h2>Recent runs</h2>
+  {% if message %}<p class="message">{{ message }}</p>{% endif %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Time</th><th>Down</th><th>Up</th><th>Ping</th><th>Jitter</th><th>Server</th></tr></thead>
+    <tbody>
+    {% for r in runs %}
+      {% if r.ok %}
+      <tr>
+        <td>{% if r.result_url %}<a href="{{ r.result_url }}" target="_blank" rel="noopener">{{ r.local.strftime('%b %-d, %-I:%M %p') }}</a>{% else %}{{ r.local.strftime('%b %-d, %-I:%M %p') }}{% endif %}</td>
+        <td>{{ '%.1f'|format(r.download_mbps) }}</td>
+        <td>{{ '%.1f'|format(r.upload_mbps) }}</td>
+        <td>{{ '%.1f'|format(r.ping_ms or 0) }} ms</td>
+        <td>{{ '%.1f'|format(r.jitter_ms or 0) }} ms</td>
+        <td>{{ r.server_name or '' }}{% if r.server_location %}, {{ r.server_location }}{% endif %}</td>
+      </tr>
+      {% else %}
+      <tr class="failed">
+        <td>{{ r.local.strftime('%b %-d, %-I:%M %p') }}</td>
+        <td colspan="5">Failed: {{ r.error }}</td>
+      </tr>
+      {% endif %}
+    {% else %}
+      <tr><td colspan="6">No results yet. Click “Run test now” or wait for the hourly run.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
