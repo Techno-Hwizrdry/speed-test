@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Home Speed Test</title>
+  <!-- Back/forward reloads the page instead of restoring htmx's saved copy, whose
+       canvas is blank (a snapshot doesn't keep the drawing) and whose numbers are stale. -->
+  <meta name="htmx-config" content='{"historyCacheSize": 0, "refreshOnHistoryMiss": true}'>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script src="{{ url_for('static', filename='vendor/htmx-2.0.4.min.js') }}"></script>
   <script src="{{ url_for('static', filename='vendor/chart-4.4.7.umd.js') }}"></script>
