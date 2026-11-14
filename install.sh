@@ -107,7 +107,7 @@ if [[ -z "$SUBNET" ]]; then
   SUBNET="$(ask "LAN subnet allowed to open the app" "$detected")"
 fi
 [[ "$SUBNET" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}/[0-9]{1,2}$ ]] || die "That doesn't look like a subnet in CIDR form (e.g. 192.168.1.0/24): $SUBNET"
-info "Allowing $SUBNET"
+info "Allowing $SUBNET plus local IPv6 (fe80::/10, fd00::/8)"
 
 # ---------------------------------------------------------------- start at boot
 step "Letting your user services start at boot (linger)"

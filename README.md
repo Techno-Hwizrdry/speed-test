@@ -157,7 +157,7 @@ Find your LAN subnet (for example `192.168.1.0/24`):
 ip -4 addr show | grep inet
 ```
 
-Edit the `Require ip` line in `deploy/apache-speedtest.conf` to match, then:
+Edit the IPv4 `Require ip` line in `deploy/apache-speedtest.conf` to match, then:
 
 ```bash
 sudo cp deploy/apache-speedtest.conf /etc/apache2/sites-available/speedtest.conf
@@ -245,7 +245,7 @@ Podman, Apache and user linger stay installed, since other things may use them.
 - **`systemctl --user` can't find the unit:** run `/usr/libexec/podman/quadlet -dryrun -user` to see Quadlet's errors.
 - **Cron runs but nothing happens:** check `~/speedtest-cron.log`. "cannot find runtime dir" means `XDG_RUNTIME_DIR` in the crontab is wrong.
 - **Every run fails:** run `podman exec -it speedtest speedtest` to see the CLI's own error.
-- **403 in the browser from inside your home:** your device's IP isn't in the `Require ip` subnet.
+- **403 in the browser from inside your home:** your device's IP isn't in the `Require ip` subnet. Local IPv6 (`fe80::/10`, `fd00::/8`) is allowed too, but if your router hands out public IPv6 addresses, a `.local` name can still resolve to one; use the Pi's IPv4 address, or add your IPv6 prefix to the Apache site.
 
 ### No Quadlet on older Podman
 
