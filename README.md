@@ -42,15 +42,52 @@ deploy/
   apache-speedtest.conf
   crontab.txt
 Containerfile
+install.sh            one-step setup/update script for the Pi
 tests/                pytest tests
 dev/fake_speedtest.py stand-in for the Ookla CLI when developing
 ```
 
 ## Set up on the Raspberry Pi (64-bit Raspberry Pi OS)
 
+### Quick setup with the install script
+
+SSH into the Pi as your normal user (not root) and run:
+
+```bash
+sudo apt update && sudo apt install -y git
+git clone https://github.com/Techno-Hwizrdry/speed-test ~/speedtest-app
+cd ~/speedtest-app
+./install.sh
+```
+
+The script does every step in the manual setup below. It asks for `sudo` when it needs it, and it asks you two questions:
+
+1. **Your LAN subnet.** It detects it (for example `192.168.1.0/24`); press Enter to accept it.
+2. **Whether to turn off Apache's default site,** so the app is what you see at `http://<pi-address>/`. Press Enter for yes.
+
+At the end it runs a first speed test and prints the address to open. The first image build takes a few minutes.
+
+Options:
+
+| Option | What it does |
+|--------|--------------|
+| `--subnet 192.168.1.0/24` | Use this subnet instead of the detected one |
+| `--tz America/New_York` | Timezone for the Pi and the app (this is the default) |
+| `--yes` | Don't ask anything; accept the detected values |
+| `--skip-test` | Don't run a speed test at the end |
+
+It is safe to run again. Each run rebuilds the image, restarts the app and rewrites the
+Quadlet unit, cron lines and Apache site. If you've edited the installed Quadlet unit, the
+previous copy is kept as `speedtest.container.bak`. The script's cron lines sit between
+`# >>> speedtest-app` markers in your crontab and are replaced on each run, so your other
+cron jobs are left alone. On Podman older than 4.4 it uses the fallback described in
+[No Quadlet on older Podman](#no-quadlet-on-older-podman) automatically.
+
+### Manual setup (what the script does)
+
 Run everything as your normal user (for example `pi`) unless it says `sudo`.
 
-### 1. Timezone and packages
+#### 1. Timezone and packages
 
 ```bash
 sudo timedatectl set-timezone America/New_York
@@ -71,17 +108,17 @@ Let your user's services run at boot without you being logged in:
 sudo loginctl enable-linger "$USER"
 ```
 
-### 2. Get the code and build the image
+#### 2. Get the code and build the image
 
 ```bash
-git clone <your repo url> ~/speedtest-app      # or copy the folder over with scp
+git clone https://github.com/Techno-Hwizrdry/speed-test ~/speedtest-app
 cd ~/speedtest-app
 podman build -t localhost/speedtest:latest -f Containerfile .
 ```
 
 The build downloads the arm64 (`aarch64`) Ookla CLI from install.speedtest.net.
 
-### 3. Install the Quadlet unit and start it
+#### 3. Install the Quadlet unit and start it
 
 ```bash
 mkdir -p ~/speedtest-backups ~/.config/containers/systemd
@@ -101,7 +138,7 @@ Run one test by hand to accept the Ookla license and check that it works:
 podman exec speedtest python -m speedtest_app.cli run
 ```
 
-### 4. Schedule the hourly test and daily backup with cron
+#### 4. Schedule the hourly test and daily backup with cron
 
 ```bash
 id -u                     # usually 1000; put it in XDG_RUNTIME_DIR below if not
@@ -111,7 +148,7 @@ crontab -e                # paste the lines from deploy/crontab.txt
 Output goes to `~/speedtest-cron.log`. Use your own crontab, not root's: rootless
 containers belong to your user.
 
-### 5. Apache reverse proxy, LAN only
+#### 5. Apache reverse proxy, LAN only
 
 Find your LAN subnet (for example `192.168.1.0/24`):
 
@@ -176,12 +213,12 @@ Pinning a server makes results more comparable over time, since the auto-picked 
 ## Updating
 
 ```bash
-cd ~/speedtest-app && git pull
-podman build -t localhost/speedtest:latest -f Containerfile .
-systemctl --user restart speedtest
+cd ~/speedtest-app && git pull && ./install.sh
 ```
 
-The database is in the volume, so it survives rebuilds.
+The database is in the volume, so it survives rebuilds. If you set things up by hand
+instead, run `podman build -t localhost/speedtest:latest -f Containerfile .` and then
+`systemctl --user restart speedtest`.
 
 ## Troubleshooting
 
