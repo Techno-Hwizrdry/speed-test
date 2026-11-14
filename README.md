@@ -35,7 +35,7 @@ speedtest_app/        Flask app
   runner.py           runs the Ookla CLI, parses JSON, stores result, purges old data
   stats.py            time windows and hourly/daily/weekly rollups
   backup.py           SQLite online backup with rotation
-  cli.py              `run`, `backup`, `purge`, `seed-demo` commands (used by cron)
+  cli.py              `run`, `backup`, `seed-demo` commands (used by cron)
   templates/, static/ htmx + Chart.js UI
 deploy/
   speedtest.container Quadlet unit (rootless Podman)
