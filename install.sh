@@ -14,7 +14,7 @@ TZ_NAME="America/New_York"
 SUBNET=""
 ASSUME_YES=0
 RUN_TEST=1
-HTTP_PORT=8080   # gunicorn on 127.0.0.1 only; Apache listens on 80
+HTTP_PORT=8080   # must match gunicorn --bind in the Containerfile (127.0.0.1 only)
 
 usage() {
   cat <<EOF
@@ -133,7 +133,6 @@ if version_ge "$podman_version" "4.4"; then
   SERVICE="speedtest.service"
   mkdir -p "$QUADLET_DIR"
   sed -e "s|^Environment=TZ=.*|Environment=TZ=$TZ_NAME|" \
-      -e "s|^PublishPort=.*|PublishPort=127.0.0.1:$HTTP_PORT:8000|" \
       "$REPO_DIR/deploy/speedtest.container" > "$QUADLET_DIR/speedtest.container.new"
   if [[ -f "$QUADLET_DIR/speedtest.container" ]] && ! cmp -s "$QUADLET_DIR/speedtest.container" "$QUADLET_DIR/speedtest.container.new"; then
     cp "$QUADLET_DIR/speedtest.container" "$QUADLET_DIR/speedtest.container.bak"
@@ -150,7 +149,7 @@ else
   mkdir -p "$unit_dir"
   systemctl --user stop "$SERVICE" 2>/dev/null || true
   podman rm -f speedtest >/dev/null 2>&1 || true
-  podman create --name speedtest -p "127.0.0.1:$HTTP_PORT:8000" \
+  podman create --name speedtest --network host \
     -v speedtest-data:/data -v "$BACKUP_DIR:/backups" \
     -e "TZ=$TZ_NAME" -e RETENTION_DAYS=730 -e BACKUP_KEEP=14 \
     localhost/speedtest:latest >/dev/null
