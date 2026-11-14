@@ -168,7 +168,8 @@ sudo apachectl configtest && sudo systemctl reload apache2
 ```
 
 Open `http://<pi-ip-address>/` from a computer on your network. Requests from outside
-the subnet get `403 Forbidden`. The container only listens on `127.0.0.1:8080`, so
+the subnet get `403 Forbidden`. The container uses host networking (rootless Podman's
+default network capped speed tests at about 100 Mbps on a Pi), and gunicorn only listens on `127.0.0.1:8080`, so
 nothing can reach gunicorn without going through Apache. Don't forward port 80 on your router.
 
 ## Backups
@@ -252,7 +253,7 @@ Podman, Apache and user linger stay installed, since other things may use them.
 On Podman 4.3, create the container once and let Podman write a systemd unit:
 
 ```bash
-podman run -d --name speedtest -p 127.0.0.1:8080:8000 \
+podman run -d --name speedtest --network host \
   -v speedtest-data:/data -v ~/speedtest-backups:/backups \
   -e TZ=America/New_York localhost/speedtest:latest
 mkdir -p ~/.config/systemd/user

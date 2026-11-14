@@ -22,6 +22,8 @@ ENV TZ=America/New_York \
     PYTHONUNBUFFERED=1 \
     HOME=/data
 
+# Runs with host networking (rootless slirp4netns capped downloads at ~100 Mbps),
+# so bind to the Pi's loopback only; Apache is the front door for the LAN.
 # 2 workers so the page stays responsive while "Run test now" is busy.
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "2", "--timeout", "150", \
+CMD ["gunicorn", "--bind", "127.0.0.1:8080", "--workers", "2", "--timeout", "150", \
      "--access-logfile", "-", "speedtest_app:create_app()"]

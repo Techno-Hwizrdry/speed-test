@@ -9,8 +9,10 @@ After=network-online.target
 [Container]
 Image=localhost/speedtest:latest
 ContainerName=speedtest
-# Only reachable from the Pi itself; Apache is the front door for the LAN.
-PublishPort=127.0.0.1:8080:8000
+# Host networking: rootless Podman's default user-mode network (slirp4netns)
+# capped speed tests at ~100 Mbps on a Pi. gunicorn binds 127.0.0.1:8080 only,
+# so the app is still reachable only through Apache.
+Network=host
 # Named volume for the SQLite DB (lives under ~/.local/share/containers).
 Volume=speedtest-data:/data
 # Backups go to a host folder. Point this at a USB drive or NAS mount if you can.
