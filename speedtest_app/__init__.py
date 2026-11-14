@@ -1,8 +1,9 @@
 """Home internet speed test dashboard."""
+
 import json
 from datetime import datetime
 
-from flask import Flask, render_template, request, make_response, url_for
+from flask import Flask, make_response, render_template, request, url_for
 
 from . import db, runner, stats
 from .config import Config
@@ -37,10 +38,18 @@ def create_app(cfg: Config | None = None) -> Flask:
         granularity = gran if period == "year" else "hour"
         c = conn()
         try:
-            series = stats.build_series(db.rows_between(c, *w.bounds(cfg.tz)), w, cfg.tz, now, granularity)
+            series = stats.build_series(
+                db.rows_between(c, *w.bounds(cfg.tz)), w, cfg.tz, now, granularity
+            )
             if compare:
                 prev = stats.year_earlier(w)
-                prev_series = stats.build_series(db.rows_between(c, *prev.bounds(cfg.tz)), prev, cfg.tz, now, granularity)
+                prev_series = stats.build_series(
+                    db.rows_between(c, *prev.bounds(cfg.tz)),
+                    prev,
+                    cfg.tz,
+                    now,
+                    granularity,
+                )
                 n = len(series["labels"])
                 pad = lambda xs: (xs + [None] * n)[:n]
                 series["prev_down_avg"] = pad(prev_series["down_avg"])
@@ -50,18 +59,36 @@ def create_app(cfg: Config | None = None) -> Flask:
             c.close()
 
         def link(**changes):
-            p = {"period": period, "offset": offset, "compare": "1" if compare else None,
-                 "gran": gran if period == "year" else None}
+            p = {
+                "period": period,
+                "offset": offset,
+                "compare": "1" if compare else None,
+                "gran": gran if period == "year" else None,
+            }
             p.update(changes)
-            return url_for("panel", **{k: v for k, v in p.items() if v not in (None, "", 0) or k == "period"})
+            return url_for(
+                "panel",
+                **{
+                    k: v
+                    for k, v in p.items()
+                    if v not in (None, "", 0) or k == "period"
+                },
+            )
 
         def page(**changes):
             return link(**changes).replace("/panel", "/", 1)
 
         return {
-            "period": period, "offset": offset, "compare": compare, "gran": gran,
-            "title": w.title(), "series": series, "series_json": json.dumps(series),
-            "link": link, "page": page, "periods": stats.PERIODS,
+            "period": period,
+            "offset": offset,
+            "compare": compare,
+            "gran": gran,
+            "title": w.title(),
+            "series": series,
+            "series_json": json.dumps(series),
+            "link": link,
+            "page": page,
+            "periods": stats.PERIODS,
         }
 
     def recent_rows():
@@ -70,7 +97,9 @@ def create_app(cfg: Config | None = None) -> Flask:
             rows = db.recent(c, 24)
         finally:
             c.close()
-        return [dict(r) | {"local": datetime.fromtimestamp(r["ts"], cfg.tz)} for r in rows]
+        return [
+            dict(r) | {"local": datetime.fromtimestamp(r["ts"], cfg.tz)} for r in rows
+        ]
 
     @app.get("/")
     def index():
@@ -93,7 +122,9 @@ def create_app(cfg: Config | None = None) -> Flask:
                 message = "Test failed: " + (result.get("error") or "unknown error")
         except runner.AlreadyRunning:
             message = "A test is already running. Try again in a minute."
-        resp = make_response(render_template("_runs.html", runs=recent_rows(), message=message))
+        resp = make_response(
+            render_template("_runs.html", runs=recent_rows(), message=message)
+        )
         resp.headers["HX-Trigger"] = "refreshPanel"
         return resp
 

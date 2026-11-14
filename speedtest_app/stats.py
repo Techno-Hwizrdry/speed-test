@@ -4,8 +4,11 @@ Day, week and month views use one slot per hour; a failed or missing run leaves
 the slot empty (None), which Chart.js draws as a gap. The year view rolls up to
 daily (or weekly) average, min and max.
 """
+
 from dataclasses import dataclass
-from datetime import date, datetime, time as dtime, timedelta
+from datetime import date, datetime, timedelta
+from datetime import time as dtime
+from typing import Any
 from zoneinfo import ZoneInfo
 
 PERIODS = ("day", "week", "month", "year")
@@ -15,7 +18,7 @@ PERIODS = ("day", "week", "month", "year")
 class Window:
     period: str
     start: date  # inclusive, local date
-    end: date    # exclusive, local date
+    end: date  # exclusive, local date
 
     def bounds(self, tz: ZoneInfo) -> tuple[int, int]:
         s = datetime.combine(self.start, dtime(), tzinfo=tz)
@@ -58,11 +61,16 @@ def window_for(period: str, today: date, offset: int = 0) -> Window:
 def year_earlier(w: Window) -> Window:
     """The same period one year back, for the comparison overlay."""
     if w.period == "day":
-        s = w.start.replace(year=w.start.year - 1) if not (w.start.month == 2 and w.start.day == 29) \
+        s = (
+            w.start.replace(year=w.start.year - 1)
+            if not (w.start.month == 2 and w.start.day == 29)
             else date(w.start.year - 1, 2, 28)
+        )
         return Window("day", s, s + timedelta(days=1))
     if w.period == "week":  # 52 weeks back keeps the same weekday
-        return Window("week", w.start - timedelta(weeks=52), w.end - timedelta(weeks=52))
+        return Window(
+            "week", w.start - timedelta(weeks=52), w.end - timedelta(weeks=52)
+        )
     if w.period == "month":
         return Window("month", _add_months(w.start, -12), _add_months(w.end, -12))
     return Window("year", date(w.start.year - 1, 1, 1), date(w.start.year, 1, 1))
@@ -71,10 +79,16 @@ def year_earlier(w: Window) -> Window:
 def _agg(values: list[float]) -> tuple:
     if not values:
         return None, None, None
-    return round(sum(values) / len(values), 2), round(min(values), 2), round(max(values), 2)
+    return (
+        round(sum(values) / len(values), 2),
+        round(min(values), 2),
+        round(max(values), 2),
+    )
 
 
-def build_series(rows, w: Window, tz: ZoneInfo, now: datetime, granularity: str = "auto") -> dict:
+def build_series(
+    rows, w: Window, tz: ZoneInfo, now: datetime, granularity: str = "auto"
+) -> dict:
     """rows: iterables with ts, ok, download_mbps, upload_mbps, ping_ms."""
     if granularity == "auto":
         granularity = "day" if w.period == "year" else "hour"
@@ -98,12 +112,28 @@ def build_series(rows, w: Window, tz: ZoneInfo, now: datetime, granularity: str 
     elif granularity == "day":
         d = w.start
         while d < w.end:
-            slots.append((d, d.strftime("%b %-d"), int(datetime.combine(d, dtime(), tzinfo=tz).timestamp())))
+            slots.append(
+                (
+                    d,
+                    d.strftime("%b %-d"),
+                    int(datetime.combine(d, dtime(), tzinfo=tz).timestamp()),
+                )
+            )
             d += timedelta(days=1)
     elif granularity == "week":
         d = w.start - timedelta(days=w.start.weekday())
         while d < w.end:
-            slots.append((d, "Wk of " + d.strftime("%b %-d"), int(datetime.combine(max(d, w.start), dtime(), tzinfo=tz).timestamp())))
+            slots.append(
+                (
+                    d,
+                    "Wk of " + d.strftime("%b %-d"),
+                    int(
+                        datetime.combine(
+                            max(d, w.start), dtime(), tzinfo=tz
+                        ).timestamp()
+                    ),
+                )
+            )
             d += timedelta(weeks=1)
     else:
         raise ValueError(f"unknown granularity {granularity!r}")
@@ -116,22 +146,37 @@ def build_series(rows, w: Window, tz: ZoneInfo, now: datetime, granularity: str 
 
     buckets: dict = {}
     runs = failures = 0
-    all_down, all_up, all_ping = [], [], []
+    all_down: list[float] = []
+    all_up: list[float] = []
+    all_ping: list[float] = []
     for r in rows:
         runs += 1
         if not r["ok"]:
             failures += 1
             continue
         b = buckets.setdefault(key_of(r["ts"]), ([], [], []))
-        for lst, total, v in ((b[0], all_down, r["download_mbps"]),
-                              (b[1], all_up, r["upload_mbps"]),
-                              (b[2], all_ping, r["ping_ms"])):
+        for lst, total, v in (
+            (b[0], all_down, r["download_mbps"]),
+            (b[1], all_up, r["upload_mbps"]),
+            (b[2], all_ping, r["ping_ms"]),
+        ):
             if v is not None:
                 lst.append(v)
                 total.append(v)
 
-    out = {k: [] for k in ("labels", "down_avg", "down_min", "down_max",
-                           "up_avg", "up_min", "up_max", "ping_avg")}
+    out: dict[str, Any] = {
+        k: []
+        for k in (
+            "labels",
+            "down_avg",
+            "down_min",
+            "down_max",
+            "up_avg",
+            "up_min",
+            "up_max",
+            "ping_avg",
+        )
+    }
     for key, label, slot_ts in slots:
         if slot_ts > now_ts:  # don't draw the future
             break
@@ -139,8 +184,12 @@ def build_series(rows, w: Window, tz: ZoneInfo, now: datetime, granularity: str 
         da, dmin, dmax = _agg(down)
         ua, umin, umax = _agg(up)
         out["labels"].append(label)
-        out["down_avg"].append(da); out["down_min"].append(dmin); out["down_max"].append(dmax)
-        out["up_avg"].append(ua); out["up_min"].append(umin); out["up_max"].append(umax)
+        out["down_avg"].append(da)
+        out["down_min"].append(dmin)
+        out["down_max"].append(dmax)
+        out["up_avg"].append(ua)
+        out["up_min"].append(umin)
+        out["up_max"].append(umax)
         out["ping_avg"].append(_agg(ping)[0])
 
     out["granularity"] = granularity

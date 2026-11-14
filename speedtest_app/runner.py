@@ -1,4 +1,5 @@
 """Runs the Ookla speedtest CLI (a standalone binary) and records the result."""
+
 import fcntl
 import json
 import os
@@ -29,7 +30,9 @@ def _from_result(r: dict) -> dict:
     server = r.get("server") or {}
     ping = r.get("ping") or {}
     # Ookla reports bandwidth in bytes per second.
-    to_mbps = lambda section: round((r.get(section) or {}).get("bandwidth", 0) * 8 / 1_000_000, 2)
+    to_mbps = lambda section: round(
+        (r.get(section) or {}).get("bandwidth", 0) * 8 / 1_000_000, 2
+    )
     return {
         "ts": int(time.time()),
         "ok": 1,
@@ -61,11 +64,19 @@ def _error_message(stdout: str, stderr: str, code: int) -> str:
 
 
 def run_speedtest(cfg: Config) -> dict:
-    cmd = [cfg.speedtest_bin, "--accept-license", "--accept-gdpr", "--format=json", "--progress=no"]
+    cmd = [
+        cfg.speedtest_bin,
+        "--accept-license",
+        "--accept-gdpr",
+        "--format=json",
+        "--progress=no",
+    ]
     if cfg.server_id:
         cmd += ["--server-id", cfg.server_id]
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=cfg.timeout)
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=cfg.timeout, check=False
+        )
     except FileNotFoundError:
         return _failure(f"speedtest binary not found: {cfg.speedtest_bin}")
     except subprocess.TimeoutExpired:

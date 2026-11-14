@@ -1,4 +1,5 @@
 """Consistent online backup of the SQLite DB, keeping the newest N copies."""
+
 import glob
 import os
 import sqlite3
@@ -18,7 +19,9 @@ def backup(cfg: Config) -> str:
     finally:
         dst.close()
         src.close()
-    old = sorted(glob.glob(os.path.join(cfg.backup_dir, "speedtest-*.db")))[:-cfg.backup_keep]
+    old = sorted(glob.glob(os.path.join(cfg.backup_dir, "speedtest-*.db")))[
+        : -cfg.backup_keep
+    ]
     for path in old:
         os.remove(path)
     return dest
