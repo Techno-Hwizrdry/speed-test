@@ -2,7 +2,6 @@
 
 python -m speedtest_app.cli run      # one speed test (hourly)
 python -m speedtest_app.cli backup   # snapshot the DB (daily)
-python -m speedtest_app.cli purge    # drop data older than RETENTION_DAYS
 """
 
 import argparse
@@ -19,7 +18,6 @@ def main(argv=None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("run", help="run one speed test and store it")
     sub.add_parser("backup", help="write a DB snapshot to BACKUP_DIR")
-    sub.add_parser("purge", help="delete results older than RETENTION_DAYS")
     demo = sub.add_parser(
         "seed-demo", help="fill the DB with fake history (for trying the UI)"
     )
@@ -43,10 +41,6 @@ def main(argv=None) -> int:
         return 2
     if args.cmd == "backup":
         print(backup.backup(cfg))
-        return 0
-    if args.cmd == "purge":
-        c = db.connect(cfg.db_path)
-        print(f"deleted {db.purge_older_than(c, cfg.retention_days)} rows")
         return 0
     if args.cmd == "seed-demo":
         c = db.connect(cfg.db_path)

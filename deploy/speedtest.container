@@ -16,12 +16,8 @@ Volume=speedtest-data:/data
 # Backups go to a host folder. Point this at a USB drive or NAS mount if you can.
 Volume=%h/speedtest-backups:/backups
 Environment=TZ=America/New_York
-Environment=RETENTION_DAYS=730
-Environment=BACKUP_KEEP=14
 # Uncomment to always test against the same Ookla server (find ids with: podman exec speedtest speedtest -L)
 #Environment=SPEEDTEST_SERVER_ID=12345
-HealthCmd=python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"
-HealthInterval=5m
 
 [Service]
 Restart=always

@@ -109,10 +109,6 @@ def create_app(cfg: Config | None = None) -> Flask:
     def panel():
         return render_template("_panel.html", **panel_context())
 
-    @app.get("/runs")
-    def runs():
-        return render_template("_runs.html", runs=recent_rows())
-
     @app.post("/run")
     def run_now():
         message = None
