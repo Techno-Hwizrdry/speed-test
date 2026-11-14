@@ -274,3 +274,11 @@ python -m speedtest_app.cli seed-demo               # two years of fake data
 flask --app speedtest_app:create_app run --debug    # http://127.0.0.1:5000
 pytest
 ```
+
+Before committing, install the git hooks (gitleaks, ruff, mypy):
+
+```bash
+pip install pre-commit
+pre-commit install
+pre-commit run --all-files   # check everything once
+```
