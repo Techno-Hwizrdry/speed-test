@@ -8,6 +8,8 @@ from flask import Flask, make_response, render_template, request, url_for
 from . import db, runner, stats
 from .config import Config
 
+RUNS_PER_PAGE = 24  # one day of hourly runs
+
 
 def create_app(cfg: Config | None = None) -> Flask:
     app = Flask(__name__)
@@ -91,23 +93,34 @@ def create_app(cfg: Config | None = None) -> Flask:
             "periods": stats.PERIODS,
         }
 
-    def recent_rows():
+    def runs_context(page: int = 1) -> dict:
+        """One page of the Recent runs table: 24 rows, newest first."""
+        page = max(1, page)
         c = conn()
         try:
-            rows = db.recent(c, 24)
+            # one extra row tells us whether an older page exists
+            rows = db.recent(c, RUNS_PER_PAGE + 1, (page - 1) * RUNS_PER_PAGE)
         finally:
             c.close()
-        return [
-            dict(r) | {"local": datetime.fromtimestamp(r["ts"], cfg.tz)} for r in rows
+        runs = [
+            dict(r) | {"local": datetime.fromtimestamp(r["ts"], cfg.tz)}
+            for r in rows[:RUNS_PER_PAGE]
         ]
+        return {"runs": runs, "runs_page": page, "has_older": len(rows) > RUNS_PER_PAGE}
 
     @app.get("/")
     def index():
-        return render_template("index.html", runs=recent_rows(), **panel_context())
+        return render_template("index.html", **runs_context(), **panel_context())
 
     @app.get("/panel")
     def panel():
         return render_template("_panel.html", **panel_context())
+
+    @app.get("/runs")
+    def runs():
+        return render_template(
+            "_runs.html", **runs_context(request.args.get("page", 1, type=int))
+        )
 
     @app.post("/run")
     def run_now():
@@ -119,7 +132,7 @@ def create_app(cfg: Config | None = None) -> Flask:
         except runner.AlreadyRunning:
             message = "A test is already running. Try again in a minute."
         resp = make_response(
-            render_template("_runs.html", runs=recent_rows(), message=message)
+            render_template("_runs.html", **runs_context(), message=message)
         )
         resp.headers["HX-Trigger"] = "refreshPanel"
         return resp

@@ -138,3 +138,21 @@ def test_backup_rotates(cfg):
     assert sorted(os.listdir(cfg.backup_dir)) == sorted(
         os.path.basename(p) for p in paths[1:]
     )
+
+
+def test_runs_pagination(cfg):
+    c = db.connect(cfg.db_path)
+    for i in range(30):
+        db.insert_result(c, {"ts": 1_800_000_000 + i * 3600, "ok": 0, "error": f"e{i}"})
+    client = create_app(cfg).test_client()
+    page1 = client.get("/runs").get_data(as_text=True)
+    assert (
+        page1.count('class="failed"') == 24
+        and "Older" in page1
+        and "Newer" not in page1
+    )
+    page2 = client.get("/runs?page=2").get_data(as_text=True)
+    assert (
+        page2.count('class="failed"') == 6 and "Newer" in page2 and "Older" not in page2
+    )
+    assert "e29" in page1 and "e0" in page2  # newest first

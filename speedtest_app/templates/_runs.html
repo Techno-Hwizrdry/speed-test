@@ -27,4 +27,11 @@
     </tbody>
   </table>
   </div>
+  {% if runs_page > 1 or has_older %}
+  <nav class="pager">
+    {% if runs_page > 1 %}<a href="/runs?page={{ runs_page - 1 }}" hx-get="/runs?page={{ runs_page - 1 }}" hx-target="#runs" hx-swap="outerHTML">‹ Newer</a>{% else %}<span></span>{% endif %}
+    <span>Page {{ runs_page }}</span>
+    {% if has_older %}<a href="/runs?page={{ runs_page + 1 }}" hx-get="/runs?page={{ runs_page + 1 }}" hx-target="#runs" hx-swap="outerHTML">Older ›</a>{% else %}<span></span>{% endif %}
+  </nav>
+  {% endif %}
 </section>

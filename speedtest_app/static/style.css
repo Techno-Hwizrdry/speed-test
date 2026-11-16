@@ -48,3 +48,5 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid
 th { color: var(--muted); font-weight: 500; font-size: .85rem; }
 tr.failed td { color: var(--bad); background: var(--bad-bg); }
 .message { color: var(--bad); }
+.pager { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; color: var(--muted); font-size: .9rem; }
+.pager a { text-decoration: none; }

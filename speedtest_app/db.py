@@ -79,7 +79,9 @@ def rows_between(
     ).fetchall()
 
 
-def recent(conn: sqlite3.Connection, limit: int = 24) -> list[sqlite3.Row]:
+def recent(
+    conn: sqlite3.Connection, limit: int = 24, offset: int = 0
+) -> list[sqlite3.Row]:
     return conn.execute(
-        "SELECT * FROM results ORDER BY ts DESC LIMIT ?", (limit,)
+        "SELECT * FROM results ORDER BY ts DESC LIMIT ? OFFSET ?", (limit, offset)
     ).fetchall()
