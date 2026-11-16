@@ -2,13 +2,15 @@
 
 import json
 from datetime import datetime
+from urllib.parse import parse_qs, urlparse
 
 from flask import Flask, make_response, render_template, request, url_for
 
 from . import db, runner, stats
 from .config import Config
 
-RUNS_PER_PAGE = 24  # one day of hourly runs
+# Recent runs page size for each view: hours in a day, days in a week/month, months in a year.
+RUNS_PER_PAGE = {"day": 24, "week": 7, "month": 30, "year": 12}
 
 
 def create_app(cfg: Config | None = None) -> Flask:
@@ -93,33 +95,52 @@ def create_app(cfg: Config | None = None) -> Flask:
             "periods": stats.PERIODS,
         }
 
-    def runs_context(page: int = 1) -> dict:
-        """One page of the Recent runs table: 24 rows, newest first."""
+    def runs_context(period: str, page: int = 1) -> dict:
+        """One page of the Recent runs table, newest first, sized for the view."""
+        size = RUNS_PER_PAGE.get(period, RUNS_PER_PAGE["day"])
         page = max(1, page)
         c = conn()
         try:
             # one extra row tells us whether an older page exists
-            rows = db.recent(c, RUNS_PER_PAGE + 1, (page - 1) * RUNS_PER_PAGE)
+            rows = db.recent(c, size + 1, (page - 1) * size)
         finally:
             c.close()
         runs = [
             dict(r) | {"local": datetime.fromtimestamp(r["ts"], cfg.tz)}
-            for r in rows[:RUNS_PER_PAGE]
+            for r in rows[:size]
         ]
-        return {"runs": runs, "runs_page": page, "has_older": len(rows) > RUNS_PER_PAGE}
+        return {
+            "runs": runs,
+            "runs_page": page,
+            "runs_period": period,
+            "has_older": len(rows) > size,
+        }
+
+    def current_period() -> str:
+        """The view the page is on, from the URL htmx reports (kept by hx-push-url)."""
+        query = parse_qs(urlparse(request.headers.get("HX-Current-URL", "")).query)
+        return query.get("period", ["day"])[0]
 
     @app.get("/")
     def index():
-        return render_template("index.html", **runs_context(), **panel_context())
+        return render_template(
+            "index.html", **runs_context(view_params()[0]), **panel_context()
+        )
 
     @app.get("/panel")
     def panel():
-        return render_template("_panel.html", **panel_context())
+        # The table's page size follows the view, so send it along (out of band).
+        return render_template("_panel.html", **panel_context()) + render_template(
+            "_runs.html", **runs_context(view_params()[0]), oob=True
+        )
 
     @app.get("/runs")
     def runs():
         return render_template(
-            "_runs.html", **runs_context(request.args.get("page", 1, type=int))
+            "_runs.html",
+            **runs_context(
+                request.args.get("period", "day"), request.args.get("page", 1, type=int)
+            ),
         )
 
     @app.post("/run")
@@ -132,7 +153,9 @@ def create_app(cfg: Config | None = None) -> Flask:
         except runner.AlreadyRunning:
             message = "A test is already running. Try again in a minute."
         resp = make_response(
-            render_template("_runs.html", **runs_context(), message=message)
+            render_template(
+                "_runs.html", **runs_context(current_period()), message=message
+            )
         )
         resp.headers["HX-Trigger"] = "refreshPanel"
         return resp

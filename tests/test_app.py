@@ -156,3 +156,19 @@ def test_runs_pagination(cfg):
         page2.count('class="failed"') == 6 and "Newer" in page2 and "Older" not in page2
     )
     assert "e29" in page1 and "e0" in page2  # newest first
+
+
+def test_runs_page_size_follows_view(cfg):
+    c = db.connect(cfg.db_path)
+    for i in range(40):
+        db.insert_result(c, {"ts": 1_800_000_000 + i * 3600, "ok": 0, "error": "x"})
+    client = create_app(cfg).test_client()
+    for period, size in (("day", 24), ("week", 7), ("month", 30), ("year", 12)):
+        html = client.get(f"/runs?period={period}").get_data(as_text=True)
+        assert html.count('class="failed"') == size, period
+    # switching the view sends the resized table along with the chart
+    panel = client.get("/panel?period=week").get_data(as_text=True)
+    assert 'hx-swap-oob="true"' in panel and panel.count('class="failed"') == 7
+    # "Run test now" sizes the table for the view the browser is on
+    run = client.post("/run", headers={"HX-Current-URL": "http://pi/?period=year"})
+    assert run.get_data(as_text=True).count("<tr") == 12 + 1  # + header row
