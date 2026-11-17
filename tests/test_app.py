@@ -107,8 +107,56 @@ def test_failed_hour_is_a_gap_and_year_rolls_up():
         NY,
         datetime(2026, 12, 31, tzinfo=NY),
     )
-    i = y["labels"].index("Nov 13")
+    i = y["labels"].index("Nov 2026")
     assert (y["down_avg"][i], y["down_min"][i], y["down_max"][i]) == (150, 100, 200)
+
+
+def test_week_by_day_month_by_week_year_by_month():
+    """Data from Fri Nov 13 to Mon Nov 16 2026 evening, viewed on Nov 16."""
+    now = datetime(2026, 11, 16, 22, 12, tzinfo=NY)
+    rows = [
+        {
+            "ts": int(datetime(2026, 11, d, h, 7, tzinfo=NY).timestamp()),
+            "ok": 1,
+            "download_mbps": 900 + d,
+            "upload_mbps": 50,
+            "ping_ms": 12,
+        }
+        for d in (13, 14, 15, 16)
+        for h in range(22)
+        if (d, h) >= (13, 15)
+    ]
+
+    def series(period, offset=0):
+        w = stats.window_for(period, now.date(), offset)
+        s, e = w.bounds(NY)
+        return stats.build_series([r for r in rows if s <= r["ts"] < e], w, NY, now)
+
+    last_week = series("week", -1)  # Mon Nov 9 to Sun Nov 15
+    assert last_week["labels"] == [
+        "Mon Nov 9",
+        "Tue Nov 10",
+        "Wed Nov 11",
+        "Thu Nov 12",
+        "Fri Nov 13",
+        "Sat Nov 14",
+        "Sun Nov 15",
+    ]
+    assert last_week["down_avg"] == [None] * 4 + [913, 914, 915]
+    this_week = series("week")
+    assert this_week["labels"] == ["Mon Nov 16"] and this_week["down_avg"] == [916]
+    month = series("month")  # Nov 1 is a Sunday
+    assert month["labels"] == [
+        "Wk of Nov 1",
+        "Wk of Nov 2",
+        "Wk of Nov 9",
+        "Wk of Nov 16",
+    ]
+    assert month["down_avg"][:2] == [None, None] and month["down_avg"][3] == 916
+    year = series("year")
+    assert year["labels"][-1] == "Nov 2026" and len(year["labels"]) == 11
+    assert [v for v in year["down_avg"] if v is not None] == [year["down_avg"][-1]]
+    assert year["rollup"] and month["rollup"] and this_week["rollup"]
 
 
 def test_pages_render(cfg, monkeypatch):
@@ -119,7 +167,7 @@ def test_pages_render(cfg, monkeypatch):
         "",
         "?period=week",
         "?period=month&offset=-1",
-        "?period=year&compare=1&gran=week",
+        "?period=year&compare=1",
     ):
         assert client.get("/" + q).status_code == 200
     assert client.get("/panel?period=year").status_code == 200

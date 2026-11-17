@@ -24,17 +24,11 @@
     <a href="{{ cmp_href }}" hx-get="{{ link(compare=None if compare else '1') }}" hx-target="#panel"
        hx-swap="outerHTML" hx-push-url="{{ cmp_href }}" class="toggle {{ 'on' if compare }}">
       {{ '✓ ' if compare }}Compare with a year earlier</a>
-    {% if period == 'year' %}
-      {% for g in ('day', 'week') %}
-        <a href="{{ page(gran=g) }}" hx-get="{{ link(gran=g) }}" hx-target="#panel" hx-swap="outerHTML"
-           hx-push-url="{{ page(gran=g) }}" class="toggle {{ 'on' if gran == g }}">{{ 'Daily' if g == 'day' else 'Weekly' }}</a>
-      {% endfor %}
-    {% endif %}
   </div>
 
   <div class="chart-wrap"><canvas id="chart"></canvas></div>
   <script type="application/json" id="chart-data">{{ series_json|safe }}</script>
-  {% if series.rollup %}<p class="note">Lines are {{ 'daily' if series.granularity == 'day' else 'weekly' }} averages; shaded bands show the min to max range.</p>{% endif %}
+  {% if series.rollup %}<p class="note">Lines are {{ {'day': 'daily', 'week': 'weekly', 'month': 'monthly'}[series.granularity] }} averages; shaded bands show the min to max range.</p>{% endif %}
 
   {% set s = series.summary %}
   <div class="stats">

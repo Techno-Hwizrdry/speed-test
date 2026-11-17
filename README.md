@@ -19,9 +19,9 @@ the error, and show as gaps in the graph and red rows in the "Recent runs" table
 | View  | What one point is |
 |-------|-------------------|
 | Day   | one hourly run |
-| Week  | one hourly run |
-| Month | one hourly run |
-| Year  | daily (or weekly) average, with a shaded min to max band |
+| Week  | daily average, with a shaded min to max band |
+| Month | weekly average (weeks start Monday), with a shaded min to max band |
+| Year  | monthly average, with a shaded min to max band |
 
 Every view has a **Compare with a year earlier** toggle that overlays the same period
 from the year before as dashed lines. Data older than two years (730 days) is deleted
@@ -33,7 +33,7 @@ Times are shown in `America/New_York`.
 ```
 speedtest_app/        Flask app
   runner.py           runs the Ookla CLI, parses JSON, stores result, purges old data
-  stats.py            time windows and hourly/daily/weekly rollups
+  stats.py            time windows and hourly/daily/weekly/monthly rollups
   backup.py           SQLite online backup with rotation
   cli.py              `run`, `backup`, `seed-demo` commands (used by cron)
   templates/, static/ htmx + Chart.js UI

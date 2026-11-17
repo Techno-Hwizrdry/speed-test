@@ -20,7 +20,7 @@ function drawChart() {
   const many = s.labels.length > 200;
   const line = (label, data, color, extra = {}) => ({
     label, data, borderColor: color, backgroundColor: color, borderWidth: 2,
-    pointRadius: many ? 0 : 2, pointHoverRadius: 4, spanGaps: false, tension: 0.2, ...extra });
+    pointRadius: many ? 0 : s.rollup ? 3 : 2, pointHoverRadius: 4, spanGaps: false, tension: 0.2, ...extra });
 
   const datasets = [];
   if (s.rollup) {

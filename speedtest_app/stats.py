@@ -1,8 +1,8 @@
 """Turns raw hourly results into chart series for a day, week, month or year.
 
-Day, week and month views use one slot per hour; a failed or missing run leaves
-the slot empty (None), which Chart.js draws as a gap. The year view rolls up to
-daily (or weekly) average, min and max.
+The day view uses one slot per hour; a failed or missing run leaves the slot
+empty (None), which Chart.js draws as a gap. Longer views roll up to average,
+min and max per slot: the week by day, the month by week, the year by month.
 """
 
 from dataclasses import dataclass
@@ -12,6 +12,9 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 PERIODS = ("day", "week", "month", "year")
+
+# One chart point per this much time, for each view.
+GRANULARITY = {"day": "hour", "week": "day", "month": "week", "year": "month"}
 
 
 @dataclass
@@ -91,7 +94,7 @@ def build_series(
 ) -> dict:
     """rows: iterables with ts, ok, download_mbps, upload_mbps, ping_ms."""
     if granularity == "auto":
-        granularity = "day" if w.period == "year" else "hour"
+        granularity = GRANULARITY[w.period]
     start_ts, end_ts = w.bounds(tz)
     now_ts = int(now.timestamp())
 
@@ -115,26 +118,34 @@ def build_series(
             slots.append(
                 (
                     d,
-                    d.strftime("%b %-d"),
+                    d.strftime("%a %b %-d" if w.period == "week" else "%b %-d"),
                     int(datetime.combine(d, dtime(), tzinfo=tz).timestamp()),
                 )
             )
             d += timedelta(days=1)
-    elif granularity == "week":
+    elif granularity == "week":  # weeks start on Monday, clipped to the window
         d = w.start - timedelta(days=w.start.weekday())
         while d < w.end:
+            first = max(d, w.start)
             slots.append(
                 (
                     d,
-                    "Wk of " + d.strftime("%b %-d"),
-                    int(
-                        datetime.combine(
-                            max(d, w.start), dtime(), tzinfo=tz
-                        ).timestamp()
-                    ),
+                    "Wk of " + first.strftime("%b %-d"),
+                    int(datetime.combine(first, dtime(), tzinfo=tz).timestamp()),
                 )
             )
             d += timedelta(weeks=1)
+    elif granularity == "month":
+        d = w.start.replace(day=1)
+        while d < w.end:
+            slots.append(
+                (
+                    (d.year, d.month),
+                    d.strftime("%b %Y"),
+                    int(datetime.combine(d, dtime(), tzinfo=tz).timestamp()),
+                )
+            )
+            d = _add_months(d, 1)
     else:
         raise ValueError(f"unknown granularity {granularity!r}")
 
@@ -142,7 +153,11 @@ def build_series(
         if granularity == "hour":
             return ts // 3600
         d = datetime.fromtimestamp(ts, tz).date()
-        return d if granularity == "day" else d - timedelta(days=d.weekday())
+        if granularity == "day":
+            return d
+        if granularity == "week":
+            return d - timedelta(days=d.weekday())
+        return (d.year, d.month)
 
     buckets: dict = {}
     runs = failures = 0
