@@ -30,20 +30,16 @@ def create_app(cfg: Config | None = None) -> Flask:
         except ValueError:
             offset = 0
         compare = request.args.get("compare") == "1"
-        gran = request.args.get("gran", "day")
-        if gran not in ("day", "week"):
-            gran = "day"
-        return period, offset, compare, gran
+        return period, offset, compare
 
     def panel_context():
-        period, offset, compare, gran = view_params()
+        period, offset, compare = view_params()
         now = datetime.now(cfg.tz)
         w = stats.window_for(period, now.date(), offset)
-        granularity = gran if period == "year" else "hour"
         c = conn()
         try:
             series = stats.build_series(
-                db.rows_between(c, *w.bounds(cfg.tz)), w, cfg.tz, now, granularity
+                db.rows_between(c, *w.bounds(cfg.tz)), w, cfg.tz, now
             )
             if compare:
                 prev = stats.year_earlier(w)
@@ -52,7 +48,6 @@ def create_app(cfg: Config | None = None) -> Flask:
                     prev,
                     cfg.tz,
                     now,
-                    granularity,
                 )
                 n = len(series["labels"])
                 pad = lambda xs: (xs + [None] * n)[:n]
@@ -67,7 +62,6 @@ def create_app(cfg: Config | None = None) -> Flask:
                 "period": period,
                 "offset": offset,
                 "compare": "1" if compare else None,
-                "gran": gran if period == "year" else None,
             }
             p.update(changes)
             return url_for(
@@ -86,7 +80,6 @@ def create_app(cfg: Config | None = None) -> Flask:
             "period": period,
             "offset": offset,
             "compare": compare,
-            "gran": gran,
             "title": w.title(),
             "series": series,
             "series_json": json.dumps(series),
