@@ -2,7 +2,8 @@
 
 The day view uses one slot per hour; a failed or missing run leaves the slot
 empty (None), which Chart.js draws as a gap. Longer views roll up to average,
-min and max per slot: the week by day, the month by week, the year by month.
+min and max per slot: the week by day, the month by day, the year by month.
+The month view draws each day's highest result instead of its average.
 """
 
 from dataclasses import dataclass
@@ -14,7 +15,9 @@ from zoneinfo import ZoneInfo
 PERIODS = ("day", "week", "month", "year")
 
 # One chart point per this much time, for each view.
-GRANULARITY = {"day": "hour", "week": "day", "month": "week", "year": "month"}
+GRANULARITY = {"day": "hour", "week": "day", "month": "day", "year": "month"}
+# Which per-slot value the main line shows, for each view.
+LINE = {"month": "max"}
 
 
 @dataclass
@@ -207,6 +210,9 @@ def build_series(
         out["up_max"].append(umax)
         out["ping_avg"].append(_agg(ping)[0])
 
+    out["line"] = LINE.get(w.period, "avg")
+    if out["line"] == "max":
+        out["down_avg"], out["up_avg"] = out["down_max"], out["up_max"]
     out["granularity"] = granularity
     out["rollup"] = granularity != "hour"
     out["summary"] = {

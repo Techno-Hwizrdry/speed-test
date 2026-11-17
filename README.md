@@ -20,7 +20,7 @@ the error, and show as gaps in the graph and red rows in the "Recent runs" table
 |-------|-------------------|
 | Day   | one hourly run |
 | Week  | daily average, with a shaded min to max band |
-| Month | weekly average (weeks start Monday), with a shaded min to max band |
+| Month | highest result of each day, with a shaded min to max band |
 | Year  | monthly average, with a shaded min to max band |
 
 Every view has a **Compare with a year earlier** toggle that overlays the same period
