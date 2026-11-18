@@ -24,8 +24,9 @@ the error, and show as gaps in the graph and red rows in the "Recent runs" table
 | Year  | monthly average over the last 12 months, with a shaded min to max band |
 
 The table under the chart follows the view. Day lists every run, newest first.
-Week has one row per day for the last 7 days, Month one row per day that has runs in
-the last 30 days, and Year one row per month for the last 12 months. Each of those
+Week has one row per day for the last 7 days, Month one row per day for the last 30
+days, and Year one row per month for the last 12 months, leaving out any day or month
+with no runs. Each of those
 rows shows that day's or month's highest download and upload and its lowest ping.
 
 Every view has a **Compare with a year earlier** toggle that overlays the same period

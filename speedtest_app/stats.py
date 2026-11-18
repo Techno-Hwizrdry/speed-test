@@ -95,9 +95,9 @@ def _agg(values: list[float]) -> tuple:
     )
 
 
-def table_rows(series: dict, period: str, tz: ZoneInfo) -> list[dict]:
+def table_rows(series: dict, tz: ZoneInfo) -> list[dict]:
     """One row per chart point, newest first: the slot's highest download and
-    upload and its lowest ping. Month leaves out days with no runs."""
+    upload and its lowest ping. Days or months with no runs are left out."""
     fmt = "%B %Y" if series["granularity"] == "month" else "%a %b %-d"
     rows = [
         {
@@ -109,9 +109,7 @@ def table_rows(series: dict, period: str, tz: ZoneInfo) -> list[dict]:
         }
         for i, ts in enumerate(series["starts"])
     ]
-    if period == "month":
-        rows = [r for r in rows if r["runs"]]
-    return rows[::-1]
+    return [r for r in rows if r["runs"]][::-1]
 
 
 def build_series(
