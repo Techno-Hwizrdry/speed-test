@@ -63,9 +63,21 @@ def test_purge_keeps_two_years(cfg):
 
 
 def test_windows_and_dst_day():
-    w = stats.window_for("week", date(2026, 11, 13))
-    assert w.start == date(2026, 11, 9) and w.end == date(2026, 11, 16)
-    assert stats.window_for("month", date(2026, 1, 15), -1).start == date(2025, 12, 1)
+    # rolling windows that end today
+    w = stats.window_for("week", date(2026, 11, 17))
+    assert (w.start, w.end) == (date(2026, 11, 11), date(2026, 11, 18))
+    assert w.title() == "Nov 11 – Nov 17, 2026"
+    w = stats.window_for("week", date(2026, 11, 17), -1)
+    assert (w.start, w.end) == (date(2026, 11, 4), date(2026, 11, 11))
+    m = stats.window_for("month", date(2026, 1, 15))
+    assert (m.start, m.end) == (date(2025, 12, 17), date(2026, 1, 16))
+    assert m.title() == "Dec 17, 2025 – Jan 15, 2026"
+    assert stats.window_for("month", date(2026, 1, 15), -1).end == m.start
+    y = stats.window_for("year", date(2026, 11, 17))
+    assert (y.start, y.end) == (date(2025, 12, 1), date(2026, 12, 1))
+    assert y.title() == "Dec 2025 – Nov 2026"
+    assert stats.window_for("year", date(2026, 11, 17), -1).end == y.start
+    assert stats.year_earlier(m).start == date(2024, 12, 17)
     # DST ends Nov 1 2026 in New York: that day has 25 hourly slots
     d = stats.window_for("day", date(2026, 11, 1))
     s = stats.build_series([], d, NY, datetime(2027, 1, 1, tzinfo=NY))
@@ -111,7 +123,7 @@ def test_failed_hour_is_a_gap_and_year_rolls_up():
     assert (y["down_avg"][i], y["down_min"][i], y["down_max"][i]) == (150, 100, 200)
 
 
-def test_week_by_day_month_by_daily_high_year_by_month():
+def test_rolling_week_month_and_year():
     """Data from Fri Nov 13 to Mon Nov 16 2026 evening, viewed on Nov 16."""
     now = datetime(2026, 11, 16, 22, 12, tzinfo=NY)
     rows = [
@@ -132,29 +144,30 @@ def test_week_by_day_month_by_daily_high_year_by_month():
         s, e = w.bounds(NY)
         return stats.build_series([r for r in rows if s <= r["ts"] < e], w, NY, now)
 
-    last_week = series("week", -1)  # Mon Nov 9 to Sun Nov 15
-    assert last_week["labels"] == [
-        "Mon Nov 9",
+    week = series("week")  # the last 7 days: Tue Nov 10 to Mon Nov 16
+    assert week["labels"] == [
         "Tue Nov 10",
         "Wed Nov 11",
         "Thu Nov 12",
         "Fri Nov 13",
         "Sat Nov 14",
         "Sun Nov 15",
+        "Mon Nov 16",
     ]
-    assert last_week["down_avg"][:4] == [None] * 4
-    assert last_week["down_avg"][4] == 913 and last_week["down_avg"][6] == 915
-    assert 914 < last_week["down_avg"][5] < 999  # Sat average includes the spike
-    this_week = series("week")
-    assert this_week["labels"] == ["Mon Nov 16"] and this_week["down_avg"] == [916]
-    month = series("month")  # one point per day, Nov 1 to today
-    assert month["labels"][0] == "Nov 1" and month["labels"][-1] == "Nov 16"
-    assert month["line"] == "max" and month["down_avg"][12:16] == [913, 999, 915, 916]
-    assert month["down_avg"][:12] == [None] * 12
-    year = series("year")
-    assert year["labels"][-1] == "Nov 2026" and len(year["labels"]) == 11
+    assert week["down_avg"][:3] == [None] * 3
+    assert week["down_avg"][3] == 913 and week["down_avg"][5:] == [915, 916]
+    assert 914 < week["down_avg"][4] < 999  # Sat average includes the spike
+    assert series("week", -1)["down_avg"] == [None] * 7  # Nov 3 to Nov 9
+    month = series("month")  # one point per day, the last 30 days
+    assert month["labels"][0] == "Oct 18" and month["labels"][-1] == "Nov 16"
+    assert len(month["labels"]) == 30
+    assert month["line"] == "max" and month["down_avg"][-4:] == [913, 999, 915, 916]
+    assert month["down_avg"][:-4] == [None] * 26
+    year = series("year")  # Dec 2025 to Nov 2026
+    assert year["labels"][0] == "Dec 2025" and year["labels"][-1] == "Nov 2026"
+    assert len(year["labels"]) == 12
     assert [v for v in year["down_avg"] if v is not None] == [year["down_avg"][-1]]
-    assert year["rollup"] and month["rollup"] and this_week["rollup"]
+    assert year["rollup"] and month["rollup"] and week["rollup"]
 
 
 def test_pages_render(cfg, monkeypatch):
