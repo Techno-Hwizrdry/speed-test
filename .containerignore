@@ -1,0 +1,21 @@
+# Keep the build context to what the Containerfile actually COPYs.
+.git/
+.github/
+.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+tests/
+dev/
+deploy/
+*.db
+*.db-wal
+*.db-shm
+*.md
+install.sh
+uninstall.sh
+.pre-commit-config.yaml
+pyproject.toml
+.gitignore
