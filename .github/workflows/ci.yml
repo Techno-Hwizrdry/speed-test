@@ -1,0 +1,57 @@
+# GitHub runs this file automatically. Results show on each pull request
+# and under the repo's "Actions" tab.
+name: CI
+
+# When to run: every push to dev or main, and every PR that targets them.
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+# The workflow only reads the repo, so give its token read access only.
+permissions:
+  contents: read
+
+# Each job runs in parallel on its own fresh Ubuntu machine.
+jobs:
+  gitleaks:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    # On PRs the gitleaks action lists the PR's commits through the API,
+    # which needs read access to pull requests too.
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # full history, so gitleaks can scan every commit
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # provided by GitHub automatically
+
+  lint:
+    name: Lint and type check (ruff, mypy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      # Same tool versions as .pre-commit-config.yaml, so local and CI agree.
+      - run: pip install ruff==0.17.5 mypy==2.4.1 -r requirements.txt pytest
+      - run: ruff check .
+      - run: ruff format --check .   # fails if any file needs reformatting
+      - run: mypy
+
+  test:
+    name: Tests (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pytest
+      - run: pytest
