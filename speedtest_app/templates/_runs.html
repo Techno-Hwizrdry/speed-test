@@ -9,11 +9,9 @@
     {% for r in period_rows %}
       <tr>
         <td>{{ r.label }}</td>
-        {% if r.runs %}
         {% for v, unit in ((r.down, ''), (r.up, ''), (r.ping, ' ms')) %}
         <td>{{ ('%.1f'|format(v)) ~ unit if v is not none else '–' }}</td>
         {% endfor %}
-        {% else %}<td>–</td><td>–</td><td>–</td>{% endif %}
         <td>{{ r.runs }}</td>
       </tr>
     {% else %}

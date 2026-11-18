@@ -105,7 +105,7 @@ def create_app(cfg: Config | None = None) -> Flask:
         if series is None:
             series = window_series(period, offset)[2]
         return {
-            "period_rows": stats.table_rows(series, period, cfg.tz),
+            "period_rows": stats.table_rows(series, cfg.tz),
             "row_unit": series["granularity"],
             "runs": [],
             "runs_page": 1,

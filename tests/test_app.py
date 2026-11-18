@@ -245,7 +245,8 @@ def test_table_follows_view(cfg):
     week = client.get("/panel?period=week").get_data(as_text=True)
     assert 'hx-swap-oob="true"' in week and "Daily highs" in week
     body = week[week.index("Daily highs") :]
-    assert body.count("<tr>") == 1 + 7  # header + one row per day, empty days too
+    days = {today, today - timedelta(days=2)}
+    assert body.count("<tr>") == 1 + len(days)  # header + days with runs only
     first = body[body.index("<tbody>") :]
     assert today.strftime("%a %b %-d") in first.split("</tr>")[0]
     assert "<td>300.0</td>" in first.split("</tr>")[0]  # the day's highest
@@ -256,7 +257,10 @@ def test_table_follows_view(cfg):
 
     year = client.get("/?period=year").get_data(as_text=True)
     body = year[year.index("Monthly highs") :]
-    assert body.count("<tr>") == 1 + 12
+    months = {
+        (d.year, d.month) for d in (today - timedelta(days=n) for n in (0, 2, 40))
+    }
+    assert body.count("<tr>") == 1 + len(months)  # only months with runs
     assert "<td>300.0</td>" in body.split("</tr>")[1]  # this month's highest
 
     # "Run test now" answers with the table for the view the browser is on
