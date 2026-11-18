@@ -289,3 +289,9 @@ pip install pre-commit
 pre-commit install
 pre-commit run --all-files   # check everything once
 ```
+
+The same checks run on GitHub for every push and pull request to `dev` or
+`main` (see `.github/workflows/ci.yml`): gitleaks scans the whole history for
+secrets, ruff and mypy check the code, and pytest runs the tests. Results show
+on each pull request and under the repo's **Actions** tab. Ruff and mypy
+settings live in `pyproject.toml`.

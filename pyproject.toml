@@ -1,0 +1,9 @@
+# Settings for the code checkers. Both the pre-commit hooks and the
+# GitHub Actions workflow (.github/workflows/ci.yml) read this file.
+
+[tool.ruff]
+target-version = "py312"   # matches the python:3.12 base image in Containerfile
+
+[tool.mypy]
+python_version = "3.12"
+files = ["speedtest_app", "tests", "dev"]
