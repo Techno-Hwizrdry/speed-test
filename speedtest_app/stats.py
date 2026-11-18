@@ -95,6 +95,25 @@ def _agg(values: list[float]) -> tuple:
     )
 
 
+def table_rows(series: dict, period: str, tz: ZoneInfo) -> list[dict]:
+    """One row per chart point, newest first: the slot's highest download and
+    upload and its lowest ping. Month leaves out days with no runs."""
+    fmt = "%B %Y" if series["granularity"] == "month" else "%a %b %-d"
+    rows = [
+        {
+            "label": datetime.fromtimestamp(ts, tz).strftime(fmt),
+            "down": series["down_max"][i],
+            "up": series["up_max"][i],
+            "ping": series["ping_min"][i],
+            "runs": series["count"][i],
+        }
+        for i, ts in enumerate(series["starts"])
+    ]
+    if period == "month":
+        rows = [r for r in rows if r["runs"]]
+    return rows[::-1]
+
+
 def build_series(
     rows, w: Window, tz: ZoneInfo, now: datetime, granularity: str = "auto"
 ) -> dict:
@@ -196,6 +215,9 @@ def build_series(
             "up_min",
             "up_max",
             "ping_avg",
+            "ping_min",
+            "count",
+            "starts",
         )
     }
     for key, label, slot_ts in slots:
@@ -211,7 +233,11 @@ def build_series(
         out["up_avg"].append(ua)
         out["up_min"].append(umin)
         out["up_max"].append(umax)
-        out["ping_avg"].append(_agg(ping)[0])
+        pa, pmin, _ = _agg(ping)
+        out["ping_avg"].append(pa)
+        out["ping_min"].append(pmin)
+        out["count"].append(len(down))  # successful runs in this slot
+        out["starts"].append(slot_ts)
 
     out["line"] = LINE.get(w.period, "avg")
     if out["line"] == "max":
