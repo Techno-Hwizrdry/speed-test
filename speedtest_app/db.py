@@ -65,7 +65,7 @@ def insert_result(conn: sqlite3.Connection, result: dict) -> None:
 def purge_older_than(
     conn: sqlite3.Connection, days: int, now: float | None = None
 ) -> int:
-    cutoff = int((now or time.time()) - days * 86400)
+    cutoff = int((now if now is not None else time.time()) - days * 86400)
     cur = conn.execute("DELETE FROM results WHERE ts < ?", (cutoff,))
     conn.commit()
     return cur.rowcount

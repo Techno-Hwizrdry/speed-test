@@ -42,35 +42,34 @@ def main(argv=None) -> int:
     if args.cmd == "backup":
         print(backup.backup(cfg))
         return 0
-    if args.cmd == "seed-demo":
-        c = db.connect(cfg.db_path)
-        now = int(time.time()) // 3600 * 3600
-        rng = random.Random(1)
-        for t in range(now - args.days * 86400, now, 3600):
-            if rng.random() < 0.02:
-                c.execute(
-                    "INSERT INTO results (ts, ok, error) VALUES (?, 0, 'demo failure')",
-                    (t,),
-                )
-                continue
-            hour = time.localtime(t).tm_hour
-            evening = 0.75 if 19 <= hour <= 23 else 1.0  # evening slowdown
-            growth = 1 + (t - (now - args.days * 86400)) / (args.days * 86400) * 0.3
+    # seed-demo
+    c = db.connect(cfg.db_path)
+    now = int(time.time()) // 3600 * 3600
+    rng = random.Random(1)
+    for t in range(now - args.days * 86400, now, 3600):
+        if rng.random() < 0.02:
             c.execute(
-                "INSERT INTO results (ts, ok, download_mbps, upload_mbps, ping_ms, jitter_ms, server_name, server_location) "
-                "VALUES (?, 1, ?, ?, ?, ?, 'Demo Server', 'Demo City')",
-                (
-                    t,
-                    round(rng.gauss(300, 30) * evening * growth, 2),
-                    round(rng.gauss(20, 2) * growth, 2),
-                    round(rng.gauss(14, 3), 1),
-                    round(abs(rng.gauss(2, 1)), 1),
-                ),
+                "INSERT INTO results (ts, ok, error) VALUES (?, 0, 'demo failure')",
+                (t,),
             )
-        c.commit()
-        print("seeded")
-        return 0
-    return 1
+            continue
+        hour = time.localtime(t).tm_hour
+        evening = 0.75 if 19 <= hour <= 23 else 1.0  # evening slowdown
+        growth = 1 + (t - (now - args.days * 86400)) / (args.days * 86400) * 0.3
+        c.execute(
+            "INSERT INTO results (ts, ok, download_mbps, upload_mbps, ping_ms, jitter_ms, server_name, server_location) "
+            "VALUES (?, 1, ?, ?, ?, ?, 'Demo Server', 'Demo City')",
+            (
+                t,
+                round(rng.gauss(300, 30) * evening * growth, 2),
+                round(rng.gauss(20, 2) * growth, 2),
+                round(rng.gauss(14, 3), 1),
+                round(abs(rng.gauss(2, 1)), 1),
+            ),
+        )
+    c.commit()
+    print("seeded")
+    return 0
 
 
 if __name__ == "__main__":

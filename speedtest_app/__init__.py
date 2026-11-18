@@ -107,9 +107,6 @@ def create_app(cfg: Config | None = None) -> Flask:
         return {
             "period_rows": stats.table_rows(series, cfg.tz),
             "row_unit": series["granularity"],
-            "runs": [],
-            "runs_page": 1,
-            "has_older": False,
         }
 
     def runs_context(page: int = 1) -> dict:
@@ -183,8 +180,10 @@ def create_app(cfg: Config | None = None) -> Flask:
     @app.get("/healthz")
     def healthz():
         c = conn()
-        c.execute("SELECT 1")
-        c.close()
+        try:
+            c.execute("SELECT 1")
+        finally:
+            c.close()
         return "ok"
 
     return app
