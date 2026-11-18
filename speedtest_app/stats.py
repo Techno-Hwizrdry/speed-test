@@ -112,27 +112,18 @@ def table_rows(series: dict, tz: ZoneInfo) -> list[dict]:
     return [r for r in rows if r["runs"]][::-1]
 
 
-def build_series(
-    rows, w: Window, tz: ZoneInfo, now: datetime, granularity: str = "auto"
-) -> dict:
+def build_series(rows, w: Window, tz: ZoneInfo, now: datetime) -> dict:
     """rows: iterables with ts, ok, download_mbps, upload_mbps, ping_ms."""
-    if granularity == "auto":
-        granularity = GRANULARITY[w.period]
+    granularity = GRANULARITY[w.period]
     start_ts, end_ts = w.bounds(tz)
     now_ts = int(now.timestamp())
 
     # Build the list of slots: (key, label)
     slots: list[tuple] = []
-    if granularity == "hour":
+    if granularity == "hour":  # only the day view
         t = start_ts
         while t < end_ts:
-            local = datetime.fromtimestamp(t, tz)
-            if w.period == "day":
-                label = local.strftime("%-I %p")
-            elif w.period == "week":
-                label = local.strftime("%a %-I %p")
-            else:
-                label = local.strftime("%b %-d %-I %p")
+            label = datetime.fromtimestamp(t, tz).strftime("%-I %p")
             slots.append((t // 3600, label, t))
             t += 3600
     elif granularity == "day":
@@ -146,19 +137,7 @@ def build_series(
                 )
             )
             d += timedelta(days=1)
-    elif granularity == "week":  # weeks start on Monday, clipped to the window
-        d = w.start - timedelta(days=w.start.weekday())
-        while d < w.end:
-            first = max(d, w.start)
-            slots.append(
-                (
-                    d,
-                    "Wk of " + first.strftime("%b %-d"),
-                    int(datetime.combine(first, dtime(), tzinfo=tz).timestamp()),
-                )
-            )
-            d += timedelta(weeks=1)
-    elif granularity == "month":
+    else:  # month
         d = w.start.replace(day=1)
         while d < w.end:
             slots.append(
@@ -169,8 +148,6 @@ def build_series(
                 )
             )
             d = _add_months(d, 1)
-    else:
-        raise ValueError(f"unknown granularity {granularity!r}")
 
     def key_of(ts: int):
         if granularity == "hour":
@@ -178,8 +155,6 @@ def build_series(
         d = datetime.fromtimestamp(ts, tz).date()
         if granularity == "day":
             return d
-        if granularity == "week":
-            return d - timedelta(days=d.weekday())
         return (d.year, d.month)
 
     buckets: dict = {}
@@ -212,7 +187,6 @@ def build_series(
             "up_avg",
             "up_min",
             "up_max",
-            "ping_avg",
             "ping_min",
             "count",
             "starts",
@@ -231,9 +205,7 @@ def build_series(
         out["up_avg"].append(ua)
         out["up_min"].append(umin)
         out["up_max"].append(umax)
-        pa, pmin, _ = _agg(ping)
-        out["ping_avg"].append(pa)
-        out["ping_min"].append(pmin)
+        out["ping_min"].append(_agg(ping)[1])
         out["count"].append(len(down))  # successful runs in this slot
         out["starts"].append(slot_ts)
 
