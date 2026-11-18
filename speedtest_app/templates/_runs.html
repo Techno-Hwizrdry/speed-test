@@ -1,4 +1,28 @@
 <section id="runs" class="card"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if period_rows is defined %}
+  <h2>{{ 'Monthly' if row_unit == 'month' else 'Daily' }} highs</h2>
+  {% if message %}<p class="message">{{ message }}</p>{% endif %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>{{ 'Month' if row_unit == 'month' else 'Day' }}</th><th>Highest down</th><th>Highest up</th><th>Lowest ping</th><th>Runs</th></tr></thead>
+    <tbody>
+    {% for r in period_rows %}
+      <tr>
+        <td>{{ r.label }}</td>
+        {% if r.runs %}
+        {% for v, unit in ((r.down, ''), (r.up, ''), (r.ping, ' ms')) %}
+        <td>{{ ('%.1f'|format(v)) ~ unit if v is not none else '–' }}</td>
+        {% endfor %}
+        {% else %}<td>–</td><td>–</td><td>–</td>{% endif %}
+        <td>{{ r.runs }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5">No results in this period.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
   <h2>Recent runs</h2>
   {% if message %}<p class="message">{{ message }}</p>{% endif %}
   <div class="table-wrap">
@@ -29,9 +53,10 @@
   </div>
   {% if runs_page > 1 or has_older %}
   <nav class="pager">
-    {% if runs_page > 1 %}<a href="/runs?period={{ runs_period }}&page={{ runs_page - 1 }}" hx-get="/runs?period={{ runs_period }}&page={{ runs_page - 1 }}" hx-target="#runs" hx-swap="outerHTML">‹ Newer</a>{% else %}<span></span>{% endif %}
+    {% if runs_page > 1 %}<a href="/runs?page={{ runs_page - 1 }}" hx-get="/runs?page={{ runs_page - 1 }}" hx-target="#runs" hx-swap="outerHTML">‹ Newer</a>{% else %}<span></span>{% endif %}
     <span>Page {{ runs_page }}</span>
-    {% if has_older %}<a href="/runs?period={{ runs_period }}&page={{ runs_page + 1 }}" hx-get="/runs?period={{ runs_period }}&page={{ runs_page + 1 }}" hx-target="#runs" hx-swap="outerHTML">Older ›</a>{% else %}<span></span>{% endif %}
+    {% if has_older %}<a href="/runs?page={{ runs_page + 1 }}" hx-get="/runs?page={{ runs_page + 1 }}" hx-target="#runs" hx-swap="outerHTML">Older ›</a>{% else %}<span></span>{% endif %}
   </nav>
+  {% endif %}
   {% endif %}
 </section>

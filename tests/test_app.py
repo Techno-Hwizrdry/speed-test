@@ -1,7 +1,7 @@
 import json
 import os
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -217,17 +217,48 @@ def test_runs_pagination(cfg):
     assert "e29" in page1 and "e0" in page2  # newest first
 
 
-def test_runs_page_size_follows_view(cfg):
+def test_table_follows_view(cfg):
+    """Day lists every run; week, month and year list each day's or month's highs."""
     c = db.connect(cfg.db_path)
-    for i in range(40):
-        db.insert_result(c, {"ts": 1_800_000_000 + i * 3600, "ok": 0, "error": "x"})
+    now = datetime.now(NY)
+    today = now.date()
+    for days_ago, hour, down in ((0, 0, 100), (0, 0, 300), (2, 1, 200), (40, 1, 50)):
+        d = today - timedelta(days=days_ago)
+        ts = datetime(d.year, d.month, d.day, hour, 7, tzinfo=NY).timestamp()
+        db.insert_result(
+            c,
+            {
+                "ts": int(ts),
+                "ok": 1,
+                "download_mbps": down,
+                "upload_mbps": down / 10,
+                "ping_ms": down / 20,
+            },
+        )
     client = create_app(cfg).test_client()
-    for period, size in (("day", 24), ("week", 7), ("month", 30), ("year", 12)):
-        html = client.get(f"/runs?period={period}").get_data(as_text=True)
-        assert html.count('class="failed"') == size, period
-    # switching the view sends the resized table along with the chart
-    panel = client.get("/panel?period=week").get_data(as_text=True)
-    assert 'hx-swap-oob="true"' in panel and panel.count('class="failed"') == 7
-    # "Run test now" sizes the table for the view the browser is on
+
+    day = client.get("/panel?period=day").get_data(as_text=True)
+    assert (
+        "Recent runs" in day and day.count("<tr>") == 1 + 4
+    )  # every run, newest first
+
+    week = client.get("/panel?period=week").get_data(as_text=True)
+    assert 'hx-swap-oob="true"' in week and "Daily highs" in week
+    body = week[week.index("Daily highs") :]
+    assert body.count("<tr>") == 1 + 7  # header + one row per day, empty days too
+    first = body[body.index("<tbody>") :]
+    assert today.strftime("%a %b %-d") in first.split("</tr>")[0]
+    assert "<td>300.0</td>" in first.split("</tr>")[0]  # the day's highest
+
+    month = client.get("/?period=month").get_data(as_text=True)
+    body = month[month.index("Daily highs") :]
+    assert body.count("<tr>") == 1 + 2  # only days with runs; day 40 is outside
+
+    year = client.get("/?period=year").get_data(as_text=True)
+    body = year[year.index("Monthly highs") :]
+    assert body.count("<tr>") == 1 + 12
+    assert "<td>300.0</td>" in body.split("</tr>")[1]  # this month's highest
+
+    # "Run test now" answers with the table for the view the browser is on
     run = client.post("/run", headers={"HX-Current-URL": "http://pi/?period=year"})
-    assert run.get_data(as_text=True).count("<tr") == 12 + 1  # + header row
+    assert "Monthly highs" in run.get_data(as_text=True)

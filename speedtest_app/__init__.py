@@ -9,8 +9,9 @@ from flask import Flask, make_response, render_template, request, url_for
 from . import db, runner, stats
 from .config import Config
 
-# Recent runs page size for each view: hours in a day, days in a week/month, months in a year.
-RUNS_PER_PAGE = {"day": 24, "week": 7, "month": 30, "year": 12}
+# Recent runs page size for the day view; the other views show one row per
+# chart point instead (see table_context).
+RUNS_PER_PAGE = 24
 
 
 def create_app(cfg: Config | None = None) -> Flask:
@@ -21,26 +22,33 @@ def create_app(cfg: Config | None = None) -> Flask:
     def conn():
         return db.connect(cfg.db_path)
 
-    def view_params():
-        period = request.args.get("period", "day")
+    def view_params(args=None):
+        args = request.args if args is None else args
+        period = args.get("period", "day")
         if period not in stats.PERIODS:
             period = "day"
         try:
-            offset = min(0, int(request.args.get("offset", 0)))
+            offset = min(0, int(args.get("offset", 0)))
         except ValueError:
             offset = 0
-        compare = request.args.get("compare") == "1"
+        compare = args.get("compare") == "1"
         return period, offset, compare
 
-    def panel_context():
-        period, offset, compare = view_params()
+    def window_series(period: str, offset: int):
         now = datetime.now(cfg.tz)
         w = stats.window_for(period, now.date(), offset)
         c = conn()
         try:
-            series = stats.build_series(
-                db.rows_between(c, *w.bounds(cfg.tz)), w, cfg.tz, now
-            )
+            rows = db.rows_between(c, *w.bounds(cfg.tz))
+        finally:
+            c.close()
+        return w, now, stats.build_series(rows, w, cfg.tz, now)
+
+    def panel_context():
+        period, offset, compare = view_params()
+        w, now, series = window_series(period, offset)
+        c = conn()
+        try:
             if compare:
                 prev = stats.year_earlier(w)
                 prev_series = stats.build_series(
@@ -88,9 +96,25 @@ def create_app(cfg: Config | None = None) -> Flask:
             "periods": stats.PERIODS,
         }
 
-    def runs_context(period: str, page: int = 1) -> dict:
-        """One page of the Recent runs table, newest first, sized for the view."""
-        size = RUNS_PER_PAGE.get(period, RUNS_PER_PAGE["day"])
+    def table_context(period: str, offset: int, series=None) -> dict:
+        """The table under the chart: every run for the day view, otherwise
+        one row per chart point (a day, or a month for the year view) with
+        its highest download and upload."""
+        if period == "day":
+            return runs_context()
+        if series is None:
+            series = window_series(period, offset)[2]
+        return {
+            "period_rows": stats.table_rows(series, period, cfg.tz),
+            "row_unit": series["granularity"],
+            "runs": [],
+            "runs_page": 1,
+            "has_older": False,
+        }
+
+    def runs_context(page: int = 1) -> dict:
+        """One page of the Recent runs table, newest first."""
+        size = RUNS_PER_PAGE
         page = max(1, page)
         c = conn()
         try:
@@ -105,35 +129,38 @@ def create_app(cfg: Config | None = None) -> Flask:
         return {
             "runs": runs,
             "runs_page": page,
-            "runs_period": period,
             "has_older": len(rows) > size,
         }
 
-    def current_period() -> str:
+    def current_view() -> tuple[str, int]:
         """The view the page is on, from the URL htmx reports (kept by hx-push-url)."""
         query = parse_qs(urlparse(request.headers.get("HX-Current-URL", "")).query)
-        return query.get("period", ["day"])[0]
+        period, offset, _ = view_params({k: v[0] for k, v in query.items()})
+        return period, offset
 
     @app.get("/")
     def index():
+        ctx = panel_context()
         return render_template(
-            "index.html", **runs_context(view_params()[0]), **panel_context()
+            "index.html",
+            **table_context(ctx["period"], ctx["offset"], ctx["series"]),
+            **ctx,
         )
 
     @app.get("/panel")
     def panel():
-        # The table's page size follows the view, so send it along (out of band).
-        return render_template("_panel.html", **panel_context()) + render_template(
-            "_runs.html", **runs_context(view_params()[0]), oob=True
+        # The table follows the view, so send it along (out of band).
+        ctx = panel_context()
+        return render_template("_panel.html", **ctx) + render_template(
+            "_runs.html",
+            **table_context(ctx["period"], ctx["offset"], ctx["series"]),
+            oob=True,
         )
 
     @app.get("/runs")
     def runs():
         return render_template(
-            "_runs.html",
-            **runs_context(
-                request.args.get("period", "day"), request.args.get("page", 1, type=int)
-            ),
+            "_runs.html", **runs_context(request.args.get("page", 1, type=int))
         )
 
     @app.post("/run")
@@ -147,7 +174,7 @@ def create_app(cfg: Config | None = None) -> Flask:
             message = "A test is already running. Try again in a minute."
         resp = make_response(
             render_template(
-                "_runs.html", **runs_context(current_period()), message=message
+                "_runs.html", **table_context(*current_view()), message=message
             )
         )
         resp.headers["HX-Trigger"] = "refreshPanel"
