@@ -4,6 +4,9 @@ The day view uses one slot per hour; a failed or missing run leaves the slot
 empty (None), which Chart.js draws as a gap. Longer views roll up to average,
 min and max per slot: the week by day, the month by day, the year by month.
 The month view draws each day's highest result instead of its average.
+
+Week, month and year are rolling windows that end today: the last 7 days, the
+last 30 days, and the last 12 months (this month included).
 """
 
 from dataclasses import dataclass
@@ -32,14 +35,13 @@ class Window:
         return int(s.timestamp()), int(e.timestamp())
 
     def title(self) -> str:
+        last = self.end - timedelta(days=1)
         if self.period == "day":
             return self.start.strftime("%A, %B %-d, %Y")
-        if self.period == "week":
-            last = self.end - timedelta(days=1)
-            return f"{self.start.strftime('%b %-d')} – {last.strftime('%b %-d, %Y')}"
-        if self.period == "month":
-            return self.start.strftime("%B %Y")
-        return str(self.start.year)
+        if self.period == "year":
+            return f"{self.start.strftime('%b %Y')} – {last.strftime('%b %Y')}"
+        fmt = "%b %-d" if self.start.year == last.year else "%b %-d, %Y"
+        return f"{self.start.strftime(fmt)} – {last.strftime('%b %-d, %Y')}"
 
 
 def _add_months(d: date, n: int) -> date:
@@ -47,39 +49,40 @@ def _add_months(d: date, n: int) -> date:
     return date(d.year + m // 12, m % 12 + 1, 1)
 
 
+# Length in days of the rolling week and month windows.
+ROLLING_DAYS = {"week": 7, "month": 30}
+
+
 def window_for(period: str, today: date, offset: int = 0) -> Window:
-    """offset 0 is the current period, -1 the previous one, and so on."""
+    """offset 0 is the window ending today, -1 the one before it, and so on."""
     if period == "day":
         s = today + timedelta(days=offset)
         return Window(period, s, s + timedelta(days=1))
-    if period == "week":  # weeks start on Monday
-        s = today - timedelta(days=today.weekday()) + timedelta(weeks=offset)
-        return Window(period, s, s + timedelta(days=7))
-    if period == "month":
-        s = _add_months(today.replace(day=1), offset)
-        return Window(period, s, _add_months(s, 1))
-    if period == "year":
-        s = date(today.year + offset, 1, 1)
-        return Window(period, s, date(s.year + 1, 1, 1))
+    if period in ROLLING_DAYS:
+        n = ROLLING_DAYS[period]
+        e = today + timedelta(days=1 + offset * n)
+        return Window(period, e - timedelta(days=n), e)
+    if period == "year":  # 12 calendar months, ending with this month
+        e = _add_months(today.replace(day=1), 1 + offset * 12)
+        return Window(period, _add_months(e, -12), e)
     raise ValueError(f"unknown period {period!r}")
+
+
+def _year_back(d: date) -> date:
+    if d.month == 2 and d.day == 29:
+        return date(d.year - 1, 2, 28)
+    return d.replace(year=d.year - 1)
 
 
 def year_earlier(w: Window) -> Window:
     """The same period one year back, for the comparison overlay."""
-    if w.period == "day":
-        s = (
-            w.start.replace(year=w.start.year - 1)
-            if not (w.start.month == 2 and w.start.day == 29)
-            else date(w.start.year - 1, 2, 28)
-        )
-        return Window("day", s, s + timedelta(days=1))
-    if w.period == "week":  # 52 weeks back keeps the same weekday
-        return Window(
-            "week", w.start - timedelta(weeks=52), w.end - timedelta(weeks=52)
-        )
-    if w.period == "month":
-        return Window("month", _add_months(w.start, -12), _add_months(w.end, -12))
-    return Window("year", date(w.start.year - 1, 1, 1), date(w.start.year, 1, 1))
+    if w.period == "week":  # 52 weeks back keeps the same weekdays
+        back = timedelta(weeks=52)
+        return Window("week", w.start - back, w.end - back)
+    if w.period == "year":
+        return Window("year", _add_months(w.start, -12), _add_months(w.end, -12))
+    s = _year_back(w.start)
+    return Window(w.period, s, s + (w.end - w.start))
 
 
 def _agg(values: list[float]) -> tuple:

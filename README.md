@@ -19,9 +19,9 @@ the error, and show as gaps in the graph and red rows in the "Recent runs" table
 | View  | What one point is |
 |-------|-------------------|
 | Day   | one hourly run |
-| Week  | daily average, with a shaded min to max band |
-| Month | highest result of each day, with a shaded min to max band |
-| Year  | monthly average, with a shaded min to max band |
+| Week  | daily average over the last 7 days, with a shaded min to max band |
+| Month | highest result of each day over the last 30 days, with a shaded min to max band |
+| Year  | monthly average over the last 12 months, with a shaded min to max band |
 
 Every view has a **Compare with a year earlier** toggle that overlays the same period
 from the year before as dashed lines. Data older than two years (730 days) is deleted

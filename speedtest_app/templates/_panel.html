@@ -26,7 +26,7 @@
       {{ '✓ ' if compare }}Compare with a year earlier</a>
   </div>
 
-  <div class="chart-wrap"><canvas id="chart"></canvas></div>
+  <div class="chart-wrap"><canvas></canvas></div>
   <script type="application/json" id="chart-data">{{ series_json|safe }}</script>
   {% if series.rollup %}<p class="note">Lines are {{ {'day': 'daily', 'week': 'weekly', 'month': 'monthly'}[series.granularity] }} {{ 'highs' if series.line == 'max' else 'averages' }}; shaded bands show the min to max range.</p>{% endif %}
 

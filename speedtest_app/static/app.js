@@ -13,7 +13,10 @@ function band(label, data, color, fill) {
 
 function drawChart() {
   const el = document.getElementById("chart-data");
-  const canvas = document.getElementById("chart");
+  // No id on the canvas: htmx copies the old element's attributes onto a new
+  // element with the same id while it settles, which would hand the new canvas
+  // the old chart's pixel size and let it grow wider than the page.
+  const canvas = document.querySelector("#panel .chart-wrap canvas");
   if (!el || !canvas) return;
   const s = JSON.parse(el.textContent);
   const down = cssVar("--down"), up = cssVar("--up");
@@ -59,6 +62,10 @@ function drawChart() {
 }
 
 document.addEventListener("DOMContentLoaded", drawChart);
+// Let go of the old chart (and its resize observer) before htmx replaces the panel.
+document.addEventListener("htmx:beforeSwap", (e) => {
+  if (chart && e.detail.target.id === "panel") { chart.destroy(); chart = null; }
+});
 // Redraw once the new panel itself has settled. Drawing on another element's
 // settle (e.g. #runs after "Run test now") can land before the panel's settle,
 // which resets the canvas width/height/style and wipes the chart.
