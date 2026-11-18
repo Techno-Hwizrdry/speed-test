@@ -45,6 +45,18 @@ jobs:
       - run: ruff format --check .   # fails if any file needs reformatting
       - run: mypy
 
+  biome:
+    name: Lint and format check JS/CSS (Biome)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: biomejs/setup-biome@v2
+        with:
+          version: 2.6.8   # same as .pre-commit-config.yaml
+      # Read-only: reports lint errors and files that need formatting.
+      # biome.json limits it to speedtest_app/static and skips vendor/.
+      - run: biome ci .
+
   test:
     name: Tests (pytest)
     runs-on: ubuntu-latest

@@ -14,3 +14,11 @@ repos:
     hooks:
       - id: mypy
         additional_dependencies: [flask, pytest]
+  # Lints and formats our own JS/CSS (biome.json limits it to
+  # speedtest_app/static and skips vendor/). pre-commit downloads its own
+  # Node for this hook, so Node doesn't need to be installed on the machine.
+  - repo: https://github.com/biomejs/pre-commit
+    rev: v2.6.8
+    hooks:
+      - id: biome-check
+        additional_dependencies: ["@biomejs/biome@2.6.8"]

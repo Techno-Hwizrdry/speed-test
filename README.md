@@ -282,7 +282,7 @@ flask --app speedtest_app:create_app run --debug    # http://127.0.0.1:5000
 pytest
 ```
 
-Before committing, install the git hooks (gitleaks, ruff, mypy):
+Before committing, install the git hooks (gitleaks, ruff, mypy, Biome):
 
 ```bash
 pip install pre-commit
@@ -290,8 +290,12 @@ pre-commit install
 pre-commit run --all-files   # check everything once
 ```
 
+The Biome hook needs Node, but you don't have to install it: pre-commit
+downloads its own copy the first time the hook runs.
+
 The same checks run on GitHub for every push and pull request to `dev` or
 `main` (see `.github/workflows/ci.yml`): gitleaks scans the whole history for
-secrets, ruff and mypy check the code, and pytest runs the tests. Results show
-on each pull request and under the repo's **Actions** tab. Ruff and mypy
-settings live in `pyproject.toml`.
+secrets, ruff and mypy check the Python code, Biome lints and format-checks
+`app.js` and `style.css`, and pytest runs the tests. Results show on each pull
+request and under the repo's **Actions** tab. Ruff and mypy settings live in
+`pyproject.toml`; Biome's live in `biome.json` (it skips `static/vendor/`).
