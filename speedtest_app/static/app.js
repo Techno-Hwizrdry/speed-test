@@ -116,3 +116,54 @@ document.addEventListener("htmx:beforeSwap", (e) => {
 document.addEventListener("htmx:afterSettle", (e) => {
   if (e.target.id === "panel") drawChart();
 });
+
+// Column header help: one shared #tip, shown for a .help button on hover, focus
+// or tap. It is position: fixed so the table's scrolling wrapper can't clip it.
+const tip = document.getElementById("tip");
+let tipFor = null;
+
+function showTip(btn) {
+  tipFor = btn;
+  tip.textContent = btn.dataset.tip;
+  tip.hidden = false;
+  btn.setAttribute("aria-describedby", "tip");
+  const b = btn.getBoundingClientRect();
+  const t = tip.getBoundingClientRect();
+  const left = Math.min(
+    Math.max(8, b.left + b.width / 2 - t.width / 2),
+    window.innerWidth - t.width - 8,
+  );
+  // Below the button, or above it when there's no room below.
+  const below = b.bottom + 6;
+  const top = below + t.height > window.innerHeight - 8 ? b.top - t.height - 6 : below;
+  tip.style.left = `${left}px`;
+  tip.style.top = `${top}px`;
+}
+
+function hideTip() {
+  if (!tipFor) return;
+  tipFor.removeAttribute("aria-describedby");
+  tipFor = null;
+  tip.hidden = true;
+}
+
+document.addEventListener("pointerover", (e) => {
+  const btn = e.target.closest?.(".help");
+  if (btn) showTip(btn);
+});
+document.addEventListener("pointerout", (e) => {
+  const btn = e.target.closest?.(".help");
+  if (btn && btn !== document.activeElement) hideTip();
+});
+document.addEventListener("focusin", (e) => {
+  if (e.target.matches(".help")) showTip(e.target);
+});
+document.addEventListener("focusout", (e) => {
+  if (e.target.matches(".help")) hideTip();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") hideTip();
+});
+// The header moves on scroll and goes away on a swap, so don't leave the tip behind.
+window.addEventListener("scroll", hideTip, true);
+document.addEventListener("htmx:beforeSwap", hideTip);

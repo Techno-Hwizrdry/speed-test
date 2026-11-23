@@ -1,10 +1,14 @@
+{#- A "?" next to a column header; app.js shows data-tip in #tip on hover, focus or tap. -#}
+{% macro help(term, text) -%}
+<button type="button" class="help" aria-label="What does {{ term }} mean?" data-tip="{{ text }}">?</button>
+{%- endmacro %}
 <section id="runs" class="card"{% if oob %} hx-swap-oob="true"{% endif %}>
   {% if period_rows is defined %}
   <h2>{{ 'Monthly' if row_unit == 'month' else 'Daily' }} highs</h2>
   {% if message %}<p class="message">{{ message }}</p>{% endif %}
   <div class="table-wrap">
   <table>
-    <thead><tr><th>{{ 'Month' if row_unit == 'month' else 'Day' }}</th><th>Highest down</th><th>Highest up</th><th>Lowest ping</th><th>Runs</th></tr></thead>
+    <thead><tr><th>{{ 'Month' if row_unit == 'month' else 'Day' }}</th><th>Highest down</th><th>Highest up</th><th>Lowest ping</th><th>Runs {{ help('Runs', 'Number of speed tests that finished successfully that ' ~ ('month' if row_unit == 'month' else 'day') ~ '.') }}</th></tr></thead>
     <tbody>
     {% for r in period_rows %}
       <tr>
@@ -25,7 +29,7 @@
   {% if message %}<p class="message">{{ message }}</p>{% endif %}
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Time</th><th>Down</th><th>Up</th><th>Ping</th><th>Jitter</th><th>Server</th></tr></thead>
+    <thead><tr><th>Time</th><th>Down</th><th>Up</th><th>Ping</th><th>Jitter {{ help('Jitter', 'How much the ping varied during the test. Lower is steadier; high jitter causes choppy calls and lag in games.') }}</th><th>Server</th></tr></thead>
     <tbody>
     {% for r in runs %}
       {% if r.ok %}
