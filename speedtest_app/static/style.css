@@ -223,3 +223,39 @@ tr.failed td {
 .pager a {
   text-decoration: none;
 }
+/* "?" next to a column header; the popup is #tip, placed by app.js */
+.help {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-left: 2px;
+  padding: 0;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font:
+    600 0.7rem / 1 system-ui,
+    sans-serif;
+  cursor: help;
+  vertical-align: 1px;
+}
+.help:hover,
+.help:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#tip {
+  position: fixed;
+  z-index: 10;
+  max-width: min(260px, calc(100vw - 16px));
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--card);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+  pointer-events: none;
+}

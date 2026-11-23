@@ -266,3 +266,13 @@ def test_table_follows_view(cfg):
     # "Run test now" answers with the table for the view the browser is on
     run = client.post("/run", headers={"HX-Current-URL": "http://pi/?period=year"})
     assert "Monthly highs" in run.get_data(as_text=True)
+
+
+def test_column_help_tooltips(cfg):
+    client = create_app(cfg).test_client()
+    home = client.get("/").get_data(as_text=True)
+    assert 'id="tip"' in home and 'aria-label="What does Jitter mean?"' in home
+    month = client.get("/panel?period=month").get_data(as_text=True)
+    assert "finished successfully that day." in month
+    year = client.get("/panel?period=year").get_data(as_text=True)
+    assert "finished successfully that month." in year
