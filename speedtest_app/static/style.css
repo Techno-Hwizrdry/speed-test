@@ -142,6 +142,13 @@ button.run[disabled] {
   text-decoration: none;
   color: var(--muted);
 }
+.toggle.export {
+  margin-left: auto;
+}
+.toggle.export:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 .toggle.on {
   border-color: var(--accent);
   color: var(--accent);

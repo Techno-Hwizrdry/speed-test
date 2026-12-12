@@ -24,6 +24,8 @@
     <a href="{{ cmp_href }}" hx-get="{{ link(compare=None if compare else '1') }}" hx-target="#panel"
        hx-swap="outerHTML" hx-push-url="{{ cmp_href }}" class="toggle {{ 'on' if compare }}">
       {{ '✓ ' if compare }}Compare with a year earlier</a>
+    <a href="{{ export_url }}" class="toggle export" download
+       title="Download {{ 'every run' if period == 'day' else ('each month' if series.granularity == 'month' else 'each day') ~ '’s highs' }} in {{ title }} as a CSV file">Export CSV</a>
   </div>
 
   <div class="chart-wrap"><canvas></canvas></div>
