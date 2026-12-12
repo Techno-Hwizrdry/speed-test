@@ -276,3 +276,81 @@ def test_column_help_tooltips(cfg):
     assert "finished successfully that day." in month
     year = client.get("/panel?period=year").get_data(as_text=True)
     assert "finished successfully that month." in year
+
+
+def test_export_csv_covers_the_selected_window(cfg):
+    """Export holds every run in the view's window, not just one table page."""
+    import csv
+    import io
+
+    c = db.connect(cfg.db_path)
+    today = datetime.now(NY).date()
+    for days_ago in (0, 0, 2, 40, 400):
+        d = today - timedelta(days=days_ago)
+        ts = datetime(d.year, d.month, d.day, 0, 7, tzinfo=NY).timestamp()
+        db.insert_result(
+            c,
+            {
+                "ts": int(ts),
+                "ok": 1,
+                "download_mbps": 100,
+                "upload_mbps": 10,
+                "server_name": "S",
+            },
+        )
+    db.insert_result(
+        c,
+        {
+            "ts": int(
+                datetime(
+                    today.year, today.month, today.day, 0, 30, tzinfo=NY
+                ).timestamp()
+            ),
+            "ok": 0,
+            "error": "boom",
+        },
+    )
+    for i in range(30):  # more runs today than one table page holds
+        ts = datetime(today.year, today.month, today.day, 0, 0, i, tzinfo=NY)
+        db.insert_result(
+            c,
+            {
+                "ts": int(ts.timestamp()),
+                "ok": 1,
+                "download_mbps": 1,
+                "upload_mbps": 1,
+            },
+        )
+    client = create_app(cfg).test_client()
+
+    def export(q):
+        r = client.get("/export" + q)
+        assert r.status_code == 200 and r.mimetype == "text/csv"
+        assert "attachment" in r.headers["Content-Disposition"]
+        return list(csv.DictReader(io.StringIO(r.get_data(as_text=True))))
+
+    day = export("?period=day")  # just today, every run on all table pages
+    assert len(day) == 2 + 1 + 30
+    assert {r["status"] for r in day} == {"ok", "failed"}
+    assert any(r["error"] == "boom" for r in day)
+    assert [r["time"] for r in day] == sorted(r["time"] for r in day)
+    # week, month and year: one row per day (or month) with runs, like the table
+    week = export("?period=week")
+    two_ago = today - timedelta(days=2)
+    assert [r["day"] for r in week] == [str(two_ago), str(today)]
+    assert week[1]["highest_down_mbps"] == "100.0" and week[1]["runs"] == "32"
+    assert [r["day"] for r in export("?period=month")] == [str(two_ago), str(today)]
+    months = sorted(
+        {(today - timedelta(days=n)).strftime("%Y-%m") for n in (0, 2, 40)}
+    )  # 400 days ago is outside
+    assert [r["month"] for r in export("?period=year")] == months
+    assert len(export("?period=day&offset=-2")) == 1
+    assert (
+        f"speedtest-day-{today}.csv"
+        in client.get("/export").headers["Content-Disposition"]
+    )
+
+    panel = client.get("/panel?period=week&offset=-1").get_data(as_text=True)
+    assert 'href="/export?period=week&amp;offset=-1"' in panel
+    panel = client.get("/panel?period=day&offset=-1").get_data(as_text=True)
+    assert 'href="/export?period=day&amp;offset=-1"' in panel

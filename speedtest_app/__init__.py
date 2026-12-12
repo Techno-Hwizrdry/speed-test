@@ -1,10 +1,19 @@
 """Home internet speed test dashboard."""
 
+import csv
+import io
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import parse_qs, urlparse
 
-from flask import Flask, make_response, render_template, request, url_for
+from flask import (
+    Flask,
+    Response,
+    make_response,
+    render_template,
+    request,
+    url_for,
+)
 
 from . import db, runner, stats
 from .config import Config
@@ -12,6 +21,23 @@ from .config import Config
 # Recent runs page size for the day view; the other views show one row per
 # chart point instead (see table_context).
 RUNS_PER_PAGE = 24
+
+# Day view CSV export columns: local time and status, then the rest of db.COLUMNS.
+EXPORT_HEADER = (
+    "time",
+    "status",
+    "download_mbps",
+    "upload_mbps",
+    "ping_ms",
+    "jitter_ms",
+    "packet_loss",
+    "server_id",
+    "server_name",
+    "server_location",
+    "isp",
+    "result_url",
+    "error",
+)
 
 
 def create_app(cfg: Config | None = None) -> Flask:
@@ -93,6 +119,11 @@ def create_app(cfg: Config | None = None) -> Flask:
             "series_json": json.dumps(series),
             "link": link,
             "page": page,
+            "export_url": url_for(
+                "export",
+                period=period,
+                offset=offset if offset else None,
+            ),
             "periods": stats.PERIODS,
         }
 
@@ -158,6 +189,56 @@ def create_app(cfg: Config | None = None) -> Flask:
     def runs():
         return render_template(
             "_runs.html", **runs_context(request.args.get("page", 1, type=int))
+        )
+
+    @app.get("/export")
+    def export():
+        """The selected window as CSV, oldest first, matching the table under
+        the chart: every run for the day view, otherwise one row per day (or
+        month, for the year view) with its highs, as in the table."""
+        period, offset, _ = view_params()
+        w, _, series = window_series(period, offset)
+        last = w.end - timedelta(days=1)
+        span = str(w.start) if w.start == last else f"{w.start}_to_{last}"
+        name = f"speedtest-{period}-{span}"
+        out = io.StringIO()
+        writer = csv.writer(out)
+        if period == "day":
+            c = conn()
+            try:
+                rows = db.rows_between(c, *w.bounds(cfg.tz))
+            finally:
+                c.close()
+            writer.writerow(EXPORT_HEADER)
+            for r in rows:
+                writer.writerow(
+                    [
+                        datetime.fromtimestamp(r["ts"], cfg.tz).isoformat(),
+                        "ok" if r["ok"] else "failed",
+                        *(r[k] for k in db.COLUMNS[2:]),
+                    ]
+                )
+        else:
+            unit = series["granularity"]  # "day" or "month"
+            fmt = "%Y-%m" if unit == "month" else "%Y-%m-%d"
+            writer.writerow(
+                (unit, "highest_down_mbps", "highest_up_mbps", "lowest_ping_ms", "runs")
+            )
+            for i, ts in enumerate(series["starts"]):
+                if series["count"][i]:  # like the table, skip slots with no runs
+                    writer.writerow(
+                        [
+                            datetime.fromtimestamp(ts, cfg.tz).strftime(fmt),
+                            series["down_max"][i],
+                            series["up_max"][i],
+                            series["ping_min"][i],
+                            series["count"][i],
+                        ]
+                    )
+        return Response(
+            out.getvalue(),
+            mimetype="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{name}.csv"'},
         )
 
     @app.post("/run")
